@@ -1316,6 +1316,14 @@
     </section>
     </div>
 
+    <!-- ALLTID TILLGÄNGLIG SÖKRUTA (SYNS ÄVEN NÄR TOPPEN ÄR DOLD) -->
+    <section id="always-visible-search-bar" class="panel" style="padding:8px 12px; margin-bottom:10px;" aria-label="Snabbsök kund">
+      <div class="search-input-wrap" style="flex:1 1 100%;">
+        <input type="search" id="quick-search-input" class="search-input" style="min-height:38px; padding:6px 34px 6px 12px; font-size:0.9rem;" placeholder="🔍 Sök kund (adress eller personnamn)..." oninput="handleSearchInput(this.value)">
+        <button type="button" id="clear-quick-search-btn" class="clear-search-btn hidden" title="Rensa sökning" onclick="clearSearch()">✕</button>
+      </div>
+    </section>
+
     <!-- BANNER FÖR DOLDA KUNDER -->
     <div id="hidden-banner" class="panel hidden" style="background:#f1f5f9; border-color:#cbd5e1; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
       <span style="font-size:0.9rem; font-weight:600; color:#334155;">
@@ -3094,7 +3102,25 @@
 
     function handleSearchInput(val) {
       state.searchQuery = val;
+      const mainInp = document.getElementById('search-input');
+      if (mainInp && mainInp.value !== val) mainInp.value = val;
+      const quickInp = document.getElementById('quick-search-input');
+      if (quickInp && quickInp.value !== val) quickInp.value = val;
       document.getElementById('clear-search-btn').classList.toggle('hidden', !val);
+      const clearQuickBtn = document.getElementById('clear-quick-search-btn');
+      if (clearQuickBtn) clearQuickBtn.classList.toggle('hidden', !val);
+      renderCustomerCards();
+    }
+
+    function clearSearch() {
+      state.searchQuery = '';
+      const inp = document.getElementById('search-input');
+      if (inp) inp.value = '';
+      const quickInp = document.getElementById('quick-search-input');
+      if (quickInp) quickInp.value = '';
+      document.getElementById('clear-search-btn').classList.add('hidden');
+      const clearQuickBtn = document.getElementById('clear-quick-search-btn');
+      if (clearQuickBtn) clearQuickBtn.classList.add('hidden');
       renderCustomerCards();
     }
 
