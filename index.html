@@ -4408,6 +4408,11 @@
           </div>
 
           <div style="background:#ffffff; border:1px solid var(--border); border-radius:8px; padding:7px 9px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <label for="gate-code-${cust.id}" style="font-weight:800; font-size:0.85rem; color:var(--text-main);">🔑 Grindkod:</label>
+            <input type="text" id="gate-code-${cust.id}" class="form-input" style="max-width:180px; min-height:32px; padding:4px 8px; font-size:0.85rem;" placeholder="t.ex. 1234#" value="${escapeHtml(cust.gateCode || '')}" oninput="setCustomerGateCode('${cust.id}', this.value)">
+          </div>
+
+          <div style="background:#ffffff; border:1px solid var(--border); border-radius:8px; padding:7px 9px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
             <label for="mower-code-${cust.id}" style="font-weight:800; font-size:0.85rem; color:var(--text-main);">🤖 Gräsklipparkod:</label>
             <input type="text" inputmode="numeric" id="mower-code-${cust.id}" class="form-input" style="max-width:180px; min-height:32px; padding:4px 8px; font-size:0.85rem;" placeholder="t.ex. 5678" value="${escapeHtml(cust.mowerCode || '')}" oninput="setCustomerMowerCode('${cust.id}', this.value)">
           </div>
