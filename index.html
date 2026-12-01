@@ -2571,10 +2571,10 @@
           map[t.id] = { assigned: false, done: false };
         }
       });
-      map['grasklippning'] = { assigned: false, done: false, interval: '2v_even', startWeek: 13, history: {} };
+      map['grasklippning'] = { assigned: false, done: false, interval: '2v_even', startWeek: 19, history: {} };
       map['godsling'] = { assigned: false, done: false, interval: '6v', startWeek: 13, history: {} };
-      map['grasmatta_godsling'] = { assigned: false, done: false, interval: '6v', startWeek: 13, history: {} };
-      map['sprutning'] = { assigned: false, done: false, startWeek: 13, notes: '', history: {} };
+      map['grasmatta_godsling'] = { assigned: false, done: false, interval: '6v', startWeek: 20, history: {} };
+      map['sprutning'] = { assigned: false, done: false, startWeek: 22, notes: '', history: {} };
       return map;
     }
 
@@ -2641,7 +2641,7 @@
               assigned: Boolean(v.assigned),
               done: Boolean(v.done),
               interval: v.interval || (recId === 'grasklippning' ? '2v_even' : '6v'),
-              startWeek: v.startWeek !== undefined ? Number(v.startWeek) : (recId === 'grasklippning' ? 19 : recId === 'sprutning' ? 15 : 13),
+              startWeek: v.startWeek !== undefined ? Number(v.startWeek) : (recId === 'grasklippning' ? 19 : recId === 'grasmatta_godsling' ? 20 : recId === 'sprutning' ? 22 : 13),
               notes: v.notes || '',
               history: v.history || {}
             };
@@ -3638,12 +3638,14 @@
             `;
           }
           if (t.id === 'grasklippning') {
-            const startW = Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 13;
+            const startW = Math.min(42, Math.max(19, Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 19));
             let grassWeekOptionsHtml = '';
-            for (let w = 1; w <= 52; w++) {
+            for (let w = 19; w <= 42; w++) {
               grassWeekOptionsHtml += `<option value="${w}" ${startW === w ? 'selected' : ''}>v.${w}</option>`;
             }
+            const isGrassSeason = state.selectedWeek >= 19 && state.selectedWeek <= 42;
             const matchesGrass = (() => {
+              if (!isGrassSeason) return false;
               if (entry.interval === '1v') return true;
               if (state.selectedWeek < startW) return false;
               if (entry.interval === '2v_even' || entry.interval === '2v_odd') {
@@ -3667,7 +3669,7 @@
                   <select class="compact-select" style="min-height:30px; padding:3px 8px; font-size:0.78rem;" onchange="setTaskStartWeek('${cust.id}', 'grasklippning', this.value)">
                     ${grassWeekOptionsHtml}
                   </select>
-                  <span style="color:${matchesGrass ? 'var(--primary)' : 'var(--text-soft)'}; font-weight:600;">v.${state.selectedWeek}: ${matchesGrass ? 'Klippning' : '–'}</span>
+                  <span style="color:${matchesGrass ? 'var(--primary)' : 'var(--text-soft)'}; font-weight:600;">${!isGrassSeason ? 'Uppehåll (v.19–42)' : `v.${state.selectedWeek}: ${matchesGrass ? 'Klippning' : '–'}`}</span>
                   <button type="button" class="btn-sm ${entry.done ? 'btn-primary' : 'btn-secondary'}" style="min-height:36px; padding:6px 12px; font-size:0.82rem;" onclick="toggleTaskDone('${cust.id}', 'grasklippning')">
                     ${entry.done ? '✓ Klar' : '○ Bocka av'}
                   </button>
@@ -3676,17 +3678,18 @@
             `;
           }
           if (t.id === 'godsling') {
-            const startW = Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 13;
+            const startW = Math.min(42, Math.max(13, Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 13));
             let weekOptionsHtml = '';
-            for (let w = 1; w <= 52; w++) {
+            for (let w = 13; w <= 42; w++) {
               weekOptionsHtml += `<option value="${w}" ${startW === w ? 'selected' : ''}>v.${w}</option>`;
             }
             const isGodWeek = (() => {
+              if (state.selectedWeek < 13 || state.selectedWeek > 42) return false;
               const diff = state.selectedWeek - startW;
               if (diff < 0) return false;
               return (diff / 6) % 1 === 0;
             })();
-            const fertilizerName = (state.selectedWeek >= 13 && state.selectedWeek <= 35) ? 'Trädgårdsgödning' : (state.selectedWeek > 35 ? 'Höstgödning' : 'Gödning');
+            const fertilizerName = (state.selectedWeek >= 13 && state.selectedWeek <= 35) ? 'Trädgårdsgödning' : (state.selectedWeek > 35 && state.selectedWeek <= 42 ? 'Höstgödning' : 'Gödning (v.13–42)');
 
             return `
               <div class="hedge-dual-box ${entry.done ? 'all-done' : ''}" style="background:var(--bg-subtle);">
@@ -3699,7 +3702,7 @@
                   <select class="compact-select" style="min-height:30px; padding:3px 8px; font-size:0.78rem;" onchange="setTaskStartWeek('${cust.id}', 'godsling', this.value)">
                     ${weekOptionsHtml}
                   </select>
-                  <span style="color:${isGodWeek ? 'var(--accent-amber)' : 'var(--text-soft)'}; font-weight:600;">${isGodWeek ? '⭐ Gödselvecka' : 'Intervall'}</span>
+                  <span style="color:${isGodWeek ? 'var(--accent-amber)' : 'var(--text-soft)'}; font-weight:600;">${isGodWeek ? '⭐ Gödselvecka' : (state.selectedWeek < 13 || state.selectedWeek > 42 ? 'Uppehåll (v.13–42)' : 'Intervall')}</span>
                   <button type="button" class="btn-sm ${entry.done ? 'btn-primary' : 'btn-secondary'}" style="min-height:36px; padding:6px 12px; font-size:0.82rem;" onclick="toggleTaskDone('${cust.id}', 'godsling')">
                     ${entry.done ? '✓ Utförd' : '○ Bocka av'}
                   </button>
@@ -3708,17 +3711,18 @@
             `;
           }
           if (t.id === 'grasmatta_godsling') {
-            const startW = Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 13;
+            const startW = Math.min(42, Math.max(20, Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 20));
             let weekOptionsHtml = '';
-            for (let w = 1; w <= 52; w++) {
+            for (let w = 20; w <= 42; w++) {
               weekOptionsHtml += `<option value="${w}" ${startW === w ? 'selected' : ''}>v.${w}</option>`;
             }
             const isGodWeek = (() => {
+              if (state.selectedWeek < 20 || state.selectedWeek > 42) return false;
               const diff = state.selectedWeek - startW;
               if (diff < 0) return false;
               return (diff / 6) % 1 === 0;
             })();
-            const lawnFertilizerName = (state.selectedWeek >= 13 && state.selectedWeek <= 35) ? 'Gräsmattagödning' : (state.selectedWeek > 35 ? 'Höstgödning' : 'Gräsmattagödning');
+            const lawnFertilizerName = (state.selectedWeek >= 20 && state.selectedWeek <= 35) ? 'Gräsmattagödning' : (state.selectedWeek > 35 && state.selectedWeek <= 42 ? 'Höstgödning' : 'Gräsmattagödning (v.20–42)');
 
             return `
               <div class="hedge-dual-box ${entry.done ? 'all-done' : ''}" style="background:var(--bg-subtle);">
@@ -3731,7 +3735,7 @@
                   <select class="compact-select" style="min-height:30px; padding:3px 8px; font-size:0.78rem;" onchange="setTaskStartWeek('${cust.id}', 'grasmatta_godsling', this.value)">
                     ${weekOptionsHtml}
                   </select>
-                  <span style="color:${isGodWeek ? 'var(--primary)' : 'var(--text-soft)'}; font-weight:600;">${isGodWeek ? '⭐ Gödselvecka' : 'Intervall'}</span>
+                  <span style="color:${isGodWeek ? 'var(--primary)' : 'var(--text-soft)'}; font-weight:600;">${isGodWeek ? '⭐ Gödselvecka' : (state.selectedWeek < 20 || state.selectedWeek > 42 ? 'Uppehåll (v.20–42)' : 'Intervall')}</span>
                   <button type="button" class="btn-sm ${entry.done ? 'btn-primary' : 'btn-secondary'}" style="min-height:36px; padding:6px 12px; font-size:0.82rem;" onclick="toggleTaskDone('${cust.id}', 'grasmatta_godsling')">
                     ${entry.done ? '✓ Utförd' : '○ Bocka av'}
                   </button>
@@ -3740,11 +3744,12 @@
             `;
           }
           if (t.id === 'sprutning') {
-            const startW = Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 15;
+            const startW = Math.min(40, Math.max(22, Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 22));
             let weekOptionsHtml = '';
-            for (let w = 1; w <= 52; w++) {
+            for (let w = 22; w <= 40; w++) {
               weekOptionsHtml += `<option value="${w}" ${startW === w ? 'selected' : ''}>v.${w}</option>`;
             }
+            const isSprutSeason = state.selectedWeek >= 22 && state.selectedWeek <= 40;
             return `
               <div class="hedge-dual-box ${entry.done ? 'all-done' : ''}" style="background:var(--bg-subtle);">
                 <div class="hedge-dual-header">
@@ -3756,7 +3761,7 @@
                   <select class="compact-select" style="min-height:30px; padding:3px 8px; font-size:0.78rem;" onchange="setTaskStartWeek('${cust.id}', 'sprutning', this.value)">
                     ${weekOptionsHtml}
                   </select>
-                  <span style="color:${state.selectedWeek === startW ? 'var(--primary)' : 'var(--text-soft)'}; font-weight:600;">v.${state.selectedWeek}</span>
+                  <span style="color:${isSprutSeason && state.selectedWeek === startW ? 'var(--primary)' : 'var(--text-soft)'}; font-weight:600;">${!isSprutSeason ? 'Uppehåll (v.22–40)' : `v.${state.selectedWeek}`}</span>
                   <button type="button" class="btn-sm ${entry.done ? 'btn-primary' : 'btn-secondary'}" style="min-height:36px; padding:6px 12px; font-size:0.82rem;" onclick="toggleTaskDone('${cust.id}', 'sprutning')">
                     ${entry.done ? '✓ Utförd' : '○ Bocka av'}
                   </button>
@@ -4265,6 +4270,326 @@
       if (state.openDrawer === 'notesSummary') renderNotesSummaryDrawer();
     }
 
+    function renderWeekViewDrawer() {
+      const sel = document.getElementById('week-selector');
+      if (sel) {
+        let opts = '';
+        for (let w = 1; w <= 52; w++) {
+          opts += `<option value="${w}" ${state.selectedWeek === w ? 'selected' : ''}>Vecka ${w} (${w % 2 === 0 ? 'Jämn' : 'Udda'})</option>`;
+        }
+        sel.innerHTML = opts;
+      }
+
+      const curLbl = document.getElementById('current-week-label');
+      if (curLbl) curLbl.textContent = CURRENT_WEEK;
+
+      const metaBadges = document.getElementById('week-meta-badges');
+      if (metaBadges) {
+        const parity = state.selectedWeek % 2 === 0 ? 'Jämn vecka' : 'Udda vecka';
+        metaBadges.innerHTML = `<span class="badge ${state.selectedWeek % 2 === 0 ? 'badge-2v' : 'badge-3v'}">${parity}</span>`;
+      }
+
+      const wkKey = String(state.selectedWeek);
+      const activeCustomers = state.customers.filter(c => !c.hidden);
+      const scheduled = activeCustomers.filter(c => isCustomerScheduledForWeek(c, state.selectedWeek));
+      const doneCount = scheduled.filter(c => c.completedWeeks && c.completedWeeks[wkKey]).length;
+
+      const statsEl = document.getElementById('week-schedule-stats');
+      if (statsEl) {
+        statsEl.textContent = `Vecka ${state.selectedWeek}: ${doneCount} av ${scheduled.length} kunder avbockade.`;
+      }
+
+      const listEl = document.getElementById('week-schedule-list');
+      if (!listEl) return;
+
+      if (scheduled.length === 0) {
+        listEl.innerHTML = `
+          <div class="empty-box" style="grid-column: 1 / -1;">
+            <p style="font-weight:700;">Inga kunder schemalagda för veckoskötsel i Vecka ${state.selectedWeek}.</p>
+            <p style="font-size:0.84rem; margin-top:4px;">Använd <strong>⚙️ Ställ in Veckoskötsel</strong> för att tilldela intervall och perioder.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = scheduled.map(cust => {
+        const isDone = Boolean(cust.completedWeeks && cust.completedWeeks[wkKey]);
+        const eff = getEffectiveScheduleForWeek(cust, state.selectedWeek);
+        const ruleBadge = getRuleBadgeHtml(eff.rule, eff.period === 2 ? 'P2' : '');
+        return `
+          <div class="week-customer-card ${isDone ? 'is-done' : ''}">
+            <div style="min-width:0; flex:1;">
+              <div style="font-weight:800; font-size:0.94rem; color:var(--text-main); ${isDone ? 'text-decoration:line-through; opacity:0.8;' : ''}">
+                ${escapeHtml(cust.name)}${buildNavigationLinkHtml(cust)}
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:4px; align-items:center;">
+                ${ruleBadge}
+                ${cust.gateCode ? `<span class="badge" style="background:#e0f2fe; color:#0369a1;">🔑 ${escapeHtml(cust.gateCode)}</span>` : ''}
+              </div>
+            </div>
+            <button type="button" class="${isDone ? 'btn-primary' : 'btn-secondary'} btn-sm" style="min-height:38px; padding:6px 12px;" onclick="toggleWeekCompleted('${cust.id}', ${state.selectedWeek})">
+              ${isDone ? '✓ Klar' : '○ Bocka av'}
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRecurringDrawer() {
+      const headerLbl = document.getElementById('recurring-week-header-label');
+      if (headerLbl) {
+        headerLbl.textContent = `Vecka ${state.recurringWeek} (${state.recurringWeek % 2 === 0 ? 'Jämn' : 'Udda'})`;
+      }
+
+      const listEl = document.getElementById('recurring-tasks-list');
+      if (!listEl) return;
+
+      const wk = state.recurringWeek;
+      const wkKey = String(wk);
+      const activeCustomers = state.customers.filter(c => !c.hidden);
+      const items = [];
+
+      activeCustomers.forEach(cust => {
+        const grass = cust.tasks.grasklippning;
+        if (grass && grass.assigned && wk >= 19 && wk <= 42) {
+          const startW = Math.min(42, Math.max(19, Number.isFinite(Number(grass.startWeek)) ? Number(grass.startWeek) : 19));
+          const matchesGrass = grass.interval === '1v'
+            ? (wk >= startW)
+            : (wk >= startW && ((wk - startW) % 2) === 0);
+          if (matchesGrass) {
+            items.push({
+              cust,
+              taskId: 'grasklippning',
+              label: `🌱 Gräsklippning (${grass.interval === '1v' ? 'Varje vecka' : 'Varannan vecka'})`,
+              done: Boolean(grass.history && grass.history[wkKey])
+            });
+          }
+        }
+
+        const god = cust.tasks.godsling;
+        if (god && god.assigned && wk >= 13 && wk <= 42) {
+          const startW = Math.min(42, Math.max(13, Number.isFinite(Number(god.startWeek)) ? Number(god.startWeek) : 13));
+          const diff = wk - startW;
+          if (diff >= 0 && (diff % 6) === 0) {
+            const fertName = (wk >= 13 && wk <= 35) ? 'Trädgårdsgödning' : 'Höstgödning';
+            items.push({
+              cust,
+              taskId: 'godsling',
+              label: `🧪 ${fertName} (Var 6:e vecka)`,
+              done: Boolean(god.history && god.history[wkKey])
+            });
+          }
+        }
+
+        const grasGod = cust.tasks.grasmatta_godsling;
+        if (grasGod && grasGod.assigned && wk >= 20 && wk <= 42) {
+          const startW = Math.min(42, Math.max(20, Number.isFinite(Number(grasGod.startWeek)) ? Number(grasGod.startWeek) : 20));
+          const diff = wk - startW;
+          if (diff >= 0 && (diff % 6) === 0) {
+            const lawnName = (wk >= 20 && wk <= 35) ? 'Gräsmattagödning' : 'Höstgödning';
+            items.push({
+              cust,
+              taskId: 'grasmatta_godsling',
+              label: `🌿 ${lawnName} (Var 6:e vecka)`,
+              done: Boolean(grasGod.history && grasGod.history[wkKey])
+            });
+          }
+        }
+
+        const spr = cust.tasks.sprutning;
+        if (spr && spr.assigned && wk >= 22 && wk <= 40) {
+          const startW = Math.min(40, Math.max(22, Number.isFinite(Number(spr.startWeek)) ? Number(spr.startWeek) : 22));
+          if (wk === startW) {
+            items.push({
+              cust,
+              taskId: 'sprutning',
+              label: `💧 Sprutning${spr.notes ? ' – ' + spr.notes : ''}`,
+              done: Boolean(spr.history && spr.history[wkKey])
+            });
+          }
+        }
+      });
+
+      if (items.length === 0) {
+        listEl.innerHTML = `
+          <div class="empty-box" style="grid-column: 1 / -1;">
+            <p style="font-weight:700;">Inga återkommande uppgifter inplanerade i Vecka ${wk}.</p>
+            <p style="font-size:0.84rem; margin-top:4px;">Gräsklippning körs v.19–42, Trädgårdsgödning v.13–42, Gräsmattagödning v.20–42 och Sprutning v.22–40.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = items.map(it => `
+        <div class="week-customer-card ${it.done ? 'is-done' : ''}">
+          <div style="min-width:0; flex:1;">
+            <div style="font-weight:800; font-size:0.94rem; color:var(--text-main); ${it.done ? 'text-decoration:line-through; opacity:0.8;' : ''}">
+              ${escapeHtml(it.cust.name)}${buildNavigationLinkHtml(it.cust)}
+            </div>
+            <div style="font-size:0.82rem; font-weight:600; color:var(--text-muted); margin-top:3px;">
+              ${escapeHtml(it.label)}
+            </div>
+          </div>
+          <button type="button" class="${it.done ? 'btn-primary' : 'btn-secondary'} btn-sm" style="min-height:38px; padding:6px 12px;" onclick="toggleRecurringTaskDoneForWeek('${it.cust.id}', '${it.taskId}')">
+            ${it.done ? '✓ Klar' : '○ Bocka av'}
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function renderWeekSetupDrawer() {
+      const activeCustomers = state.customers.filter(c => !c.hidden);
+
+      // Fyll massvals-selects för veckor om de är tomma
+      const p1StartSel = document.getElementById('bulk-week-p1-start');
+      if (p1StartSel && p1StartSel.options.length === 0) {
+        let sOpts = '<option value="spring">🌱 Vid Vårstädning</option><option value="">Från v.1 (direkt)</option>';
+        for (let w = 1; w <= 52; w++) sOpts += `<option value="${w}">Från v.${w}</option>`;
+        p1StartSel.innerHTML = sOpts;
+      }
+      const p1EndSel = document.getElementById('bulk-week-p1-end');
+      if (p1EndSel && p1EndSel.options.length === 0) {
+        let eOpts = '<option value="">Till v.52</option>';
+        for (let w = 1; w <= 52; w++) eOpts += `<option value="${w}">Till v.${w}</option>`;
+        p1EndSel.innerHTML = eOpts;
+      }
+      const p2EndSel = document.getElementById('bulk-week-p2-end');
+      if (p2EndSel && p2EndSel.options.length === 0) {
+        let e2Opts = '<option value="">Till v.52</option>';
+        for (let w = 1; w <= 52; w++) e2Opts += `<option value="${w}">Till v.${w}</option>`;
+        p2EndSel.innerHTML = e2Opts;
+      }
+
+      // Massval-kryssrutor
+      const pickerSearchInp = document.getElementById('bulk-week-picker-search');
+      const pq = (pickerSearchInp ? pickerSearchInp.value : '').trim().toLowerCase();
+      const selectedCountEl = document.getElementById('bulk-week-selected-count');
+      const selectedTotal = activeCustomers.filter(c => state.selectedWeekSetupIds[c.id]).length;
+      if (selectedCountEl) selectedCountEl.textContent = selectedTotal;
+
+      const pickerGrid = document.getElementById('bulk-week-picker-grid');
+      if (pickerGrid) {
+        const pickerList = activeCustomers.filter(c => !pq || c.name.toLowerCase().includes(pq));
+        pickerGrid.innerHTML = pickerList.map(c => {
+          const checked = Boolean(state.selectedWeekSetupIds[c.id]);
+          return `
+            <label style="display:flex; align-items:center; gap:6px; font-size:0.8rem; font-weight:600; padding:4px 6px; border-radius:6px; cursor:pointer; background:${checked ? 'var(--primary-soft)' : 'transparent'};">
+              <input type="checkbox" ${checked ? 'checked' : ''} style="accent-color:var(--primary);" onchange="toggleWeekSetupSelect('${c.id}')">
+              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(c.name)}</span>
+            </label>
+          `;
+        }).join('');
+      }
+
+      // Individuella kundkort i Ställ in Veckoskötsel
+      const setupSearchInp = document.getElementById('week-setup-search');
+      const sq = (setupSearchInp ? setupSearchInp.value : '').trim().toLowerCase();
+      const filteredList = activeCustomers.filter(c => !sq || c.name.toLowerCase().includes(sq));
+
+      const buildWeekNumOptions = (selectedVal, placeholder) => {
+        let html = `<option value="">${placeholder}</option>`;
+        for (let w = 1; w <= 52; w++) {
+          html += `<option value="${w}" ${selectedVal === w ? 'selected' : ''}>v.${w}</option>`;
+        }
+        return html;
+      };
+
+      const buildP1StartOptions = (c) => {
+        let html = `<option value="spring" ${c.startAfterSpringClean ? 'selected' : ''}>🌱 Vid Vårstädning</option>`;
+        html += `<option value="" ${(!c.startAfterSpringClean && !c.weekStart) ? 'selected' : ''}>Från v.1</option>`;
+        for (let w = 1; w <= 52; w++) {
+          html += `<option value="${w}" ${(!c.startAfterSpringClean && c.weekStart === w) ? 'selected' : ''}>Från v.${w}</option>`;
+        }
+        return html;
+      };
+
+      const listEl = document.getElementById('week-setup-list');
+      if (!listEl) return;
+
+      listEl.innerHTML = filteredList.map(cust => {
+        const weekOptionsHtml = WEEK_OPTIONS.map(o =>
+          `<option value="${o.value}" ${cust.weekSchedule === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`
+        ).join('');
+        const p2OptionsHtml = WEEK_OPTIONS.map(o =>
+          `<option value="${o.value}" ${cust.period2Schedule === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`
+        ).join('');
+
+        return `
+          <div style="background:var(--bg-subtle); border:1px solid var(--border); border-radius:10px; padding:10px 12px; display:flex; flex-direction:column; gap:8px;">
+            <div style="font-weight:800; font-size:0.94rem; color:var(--text-main);">
+              ${escapeHtml(cust.name)}
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <span style="font-size:0.78rem; font-weight:700; color:var(--primary); min-width:54px;">Period 1:</span>
+              <select class="compact-select" style="flex:1; min-height:32px; font-size:0.8rem;" onchange="setCustomerWeekSchedule('${cust.id}', this.value)">
+                ${weekOptionsHtml}
+              </select>
+            </div>
+            ${cust.weekSchedule !== 'none' ? `
+              <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:0.78rem;">
+                <select class="compact-select" style="flex:1; min-height:28px; font-size:0.76rem;" onchange="setCustomerWeekPeriod('${cust.id}', 'weekStartMode', this.value)">
+                  ${buildP1StartOptions(cust)}
+                </select>
+                <span>–</span>
+                <select class="compact-select" style="flex:1; min-height:28px; font-size:0.76rem;" onchange="setCustomerWeekPeriod('${cust.id}', 'weekEnd', this.value)">
+                  ${buildWeekNumOptions(cust.weekEnd, 'Till v.52')}
+                </select>
+              </div>
+            ` : ''}
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <span style="font-size:0.78rem; font-weight:700; color:var(--accent-blue); min-width:54px;">Period 2:</span>
+              <select class="compact-select" style="flex:1; min-height:32px; font-size:0.8rem;" onchange="setCustomerWeekPeriod('${cust.id}', 'period2Schedule', this.value)">
+                ${p2OptionsHtml}
+              </select>
+            </div>
+            ${cust.period2Schedule !== 'none' ? `
+              <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:0.78rem;">
+                <select class="compact-select" style="flex:1; min-height:28px; font-size:0.76rem;" onchange="setCustomerWeekPeriod('${cust.id}', 'period2Start', this.value)">
+                  ${buildWeekNumOptions(cust.period2Start, cust.weekEnd ? `Från v.${cust.weekEnd + 1}` : 'Från v.1')}
+                </select>
+                <span>–</span>
+                <select class="compact-select" style="flex:1; min-height:28px; font-size:0.76rem;" onchange="setCustomerWeekPeriod('${cust.id}', 'period2End', this.value)">
+                  ${buildWeekNumOptions(cust.period2End, 'Till v.52')}
+                </select>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderHedgeSetupDrawer() {
+      const searchInp = document.getElementById('hedge-setup-search');
+      const q = (searchInp ? searchInp.value : '').trim().toLowerCase();
+      const activeCustomers = state.customers.filter(c => !c.hidden && (!q || c.name.toLowerCase().includes(q)));
+
+      const listEl = document.getElementById('hedge-setup-list');
+      if (!listEl) return;
+
+      listEl.innerHTML = activeCustomers.map(cust => {
+        const h = cust.tasks.hackklippning || { assigned: false, count: 1 };
+        const mode = !h.assigned ? 'none' : (h.count === 2 ? '2' : '1');
+        return `
+          <div class="week-customer-card" style="flex-direction:column; align-items:stretch; gap:8px;">
+            <div style="font-weight:800; font-size:0.94rem; color:var(--text-main);">
+              ${escapeHtml(cust.name)}
+            </div>
+            <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
+              <button type="button" class="btn-sm ${mode === 'none' ? 'btn-primary' : 'btn-secondary'}" style="min-height:36px;" onclick="setHedgeMode('${cust.id}', 'none')">
+                Ingen
+              </button>
+              <button type="button" class="btn-sm ${mode === '1' ? 'btn-primary' : 'btn-secondary'}" style="min-height:36px;" onclick="setHedgeMode('${cust.id}', 1)">
+                ✂️ 1x
+              </button>
+              <button type="button" class="btn-sm ${mode === '2' ? 'btn-primary' : 'btn-secondary'}" style="min-height:36px;" onclick="setHedgeMode('${cust.id}', 2)">
+                ✂️ 2x
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function openWeeklyDocView() {
       if (state.topSectionCollapsed) {
         applyTopSectionCollapse(false);
@@ -4295,8 +4620,8 @@
         }
 
         const grass = cust.tasks.grasklippning;
-        if (grass && grass.assigned) {
-          const startW = Number.isFinite(Number(grass.startWeek)) ? Number(grass.startWeek) : 13;
+        if (grass && grass.assigned && weekNum >= 19 && weekNum <= 42) {
+          const startW = Math.min(42, Math.max(19, Number.isFinite(Number(grass.startWeek)) ? Number(grass.startWeek) : 19));
           let matchesGrass = false;
           if (grass.interval === '1v') {
             matchesGrass = weekNum >= startW;
@@ -4316,11 +4641,11 @@
         }
 
         const god = cust.tasks.godsling;
-        if (god && god.assigned) {
-          const startW = Number.isFinite(Number(god.startWeek)) ? Number(god.startWeek) : 13;
+        if (god && god.assigned && weekNum >= 13 && weekNum <= 42) {
+          const startW = Math.min(42, Math.max(13, Number.isFinite(Number(god.startWeek)) ? Number(god.startWeek) : 13));
           const diff = weekNum - startW;
           if (diff >= 0 && (diff % 6) === 0) {
-            const fertName = (weekNum >= 13 && weekNum <= 35) ? 'Trädgårdsgödning' : (weekNum > 35 ? 'Höstgödning' : 'Gödning');
+            const fertName = (weekNum >= 13 && weekNum <= 35) ? 'Trädgårdsgödning' : 'Höstgödning';
             items.push({
               kind: 'recurring',
               taskId: 'godsling',
@@ -4333,11 +4658,11 @@
         }
 
         const grasGod = cust.tasks.grasmatta_godsling;
-        if (grasGod && grasGod.assigned) {
-          const startW = Number.isFinite(Number(grasGod.startWeek)) ? Number(grasGod.startWeek) : 13;
+        if (grasGod && grasGod.assigned && weekNum >= 20 && weekNum <= 42) {
+          const startW = Math.min(42, Math.max(20, Number.isFinite(Number(grasGod.startWeek)) ? Number(grasGod.startWeek) : 20));
           const diff = weekNum - startW;
           if (diff >= 0 && (diff % 6) === 0) {
-            const lawnName = (weekNum >= 13 && weekNum <= 35) ? 'Gräsmattagödning' : (weekNum > 35 ? 'Höstgödning' : 'Gräsmattagödning');
+            const lawnName = (weekNum >= 20 && weekNum <= 35) ? 'Gräsmattagödning' : 'Höstgödning';
             items.push({
               kind: 'recurring',
               taskId: 'grasmatta_godsling',
@@ -4350,8 +4675,8 @@
         }
 
         const spr = cust.tasks.sprutning;
-        if (spr && spr.assigned) {
-          const startW = Number.isFinite(Number(spr.startWeek)) ? Number(spr.startWeek) : 15;
+        if (spr && spr.assigned && weekNum >= 22 && weekNum <= 40) {
+          const startW = Math.min(40, Math.max(22, Number.isFinite(Number(spr.startWeek)) ? Number(spr.startWeek) : 22));
           if (weekNum === startW) {
             items.push({
               kind: 'recurring',
@@ -4362,6 +4687,46 @@
               done: Boolean(spr.history && spr.history[wkKey])
             });
           }
+        }
+
+        if (weekNum > 47) {
+          SEASONAL_TASKS.forEach(t => {
+            const entry = cust.tasks[t.id];
+            if (!entry || !entry.assigned) return;
+            if (t.id === 'hackklippning' && entry.count === 2) {
+              if (!entry.done1) {
+                items.push({
+                  kind: 'seasonal_carryover',
+                  taskId: 'hackklippning',
+                  roundNum: 1,
+                  customerId: cust.id,
+                  customer: cust,
+                  title: `🍂 Kvarvarande: ${t.label} (Omgång 1)`,
+                  done: false
+                });
+              }
+              if (!entry.done2) {
+                items.push({
+                  kind: 'seasonal_carryover',
+                  taskId: 'hackklippning',
+                  roundNum: 2,
+                  customerId: cust.id,
+                  customer: cust,
+                  title: `🍂 Kvarvarande: ${t.label} (Omgång 2)`,
+                  done: false
+                });
+              }
+            } else if (!entry.done) {
+              items.push({
+                kind: 'seasonal_carryover',
+                taskId: t.id,
+                customerId: cust.id,
+                customer: cust,
+                title: `🍂 Kvarvarande: ${t.label}`,
+                done: false
+              });
+            }
+          });
         }
       });
 
@@ -4454,6 +4819,15 @@
       renderWeeklyDocDrawer();
     }
 
+    function toggleWeeklyDocSeasonalCarryoverDone(customerId, taskId, roundNum) {
+      if (taskId === 'hackklippning' && roundNum) {
+        toggleHedgeRound(customerId, roundNum);
+      } else {
+        toggleTaskDone(customerId, taskId);
+      }
+      renderWeeklyDocDrawer();
+    }
+
     function copyWeeklyDocText() {
       const items = getWeeklyDocItemsForWeek(state.selectedWeek);
       if (items.length === 0) {
@@ -4536,6 +4910,8 @@
           toggleOnClick = `toggleWeeklyDocRecurringDone('${it.customerId}', '${it.taskId}');`;
         } else if (it.kind === 'manual') {
           toggleOnClick = `toggleManualWeeklyTaskDone('${it.manualId}');`;
+        } else if (it.kind === 'seasonal_carryover') {
+          toggleOnClick = `toggleWeeklyDocSeasonalCarryoverDone('${it.customerId}', '${it.taskId}', ${it.roundNum || 0});`;
         }
 
         return `
@@ -4615,7 +4991,7 @@
 
         return `
           <tr>
-            <td><strong>#${idx + 1}</strong> ${escapeHtml(cust.name)}${buildNavigationLinkHtml(cust)}</td>
+            <td><strong>#${idx + 1}</strong> ${escapeHtml(cust.name)}</td>
             <td>
               <select aria-label="Veckoskötsel för ${escapeHtml(cust.name)}" class="compact-select" style="min-height:32px; font-size:0.8rem;" onchange="setCustomerWeekSchedule('${cust.id}', this.value)">
                 ${weekOpts}
@@ -4790,7 +5166,17 @@
     function setTaskStartWeek(customerId, taskId, weekVal) {
       const cust = state.customers.find(c => c.id === customerId);
       if (!cust || !cust.tasks[taskId]) return;
-      cust.tasks[taskId].startWeek = Number(weekVal) || 13;
+      let wk = Number(weekVal) || 13;
+      if (taskId === 'grasklippning') {
+        wk = Math.min(42, Math.max(19, Number(weekVal) || 19));
+      } else if (taskId === 'grasmatta_godsling') {
+        wk = Math.min(42, Math.max(20, Number(weekVal) || 20));
+      } else if (taskId === 'godsling') {
+        wk = Math.min(42, Math.max(13, wk));
+      } else if (taskId === 'sprutning') {
+        wk = Math.min(40, Math.max(22, Number(weekVal) || 22));
+      }
+      cust.tasks[taskId].startWeek = wk;
       saveState();
       renderAll();
     }
