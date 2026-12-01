@@ -1056,6 +1056,9 @@
         <div class="app-subtitle" id="header-summary">Laddar kundöversikt...</div>
       </div>
       <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-secondary btn-sm" style="background:#ffffff; border-color:#ffffff; color:#174e30; min-height:34px; padding:5px 11px; font-size:0.82rem; font-weight:800;" onclick="openWeeklyDocView()">
+          📋 Veckodokument (v.<span id="header-weekdoc-num"></span>)
+        </button>
         <div class="status-pill" id="cloud-status-pill" title="Synkstatus mellan dator och mobil">
           <span id="cloud-green-dot" style="display:inline-block; width:9px; height:9px; border-radius:50%; background:#f59e0b;"></span>
           <span id="cloud-status-text">Synkar...</span>
@@ -1073,6 +1076,9 @@
     <!-- VERKTYGSFÄLT / KNAPPAR -->
     <section class="panel" aria-label="Huvudverktyg">
       <div class="toolbar-grid">
+        <button type="button" id="btn-toggle-weekly-doc" class="btn-primary" onclick="toggleDrawer('weeklyDoc')">
+          📋 Veckodokument (v.<span id="btn-weekdoc-num"></span>)
+        </button>
         <button type="button" id="btn-toggle-week-view" class="btn-blue" onclick="toggleDrawer('weekView')">
           📅 Veckoschema (<span id="btn-week-num"></span>)
         </button>
@@ -1090,6 +1096,9 @@
         </button>
         <button type="button" id="btn-toggle-bulk" class="btn-secondary" onclick="toggleDrawer('bulk')">
           ⚡ Masshantering
+        </button>
+        <button type="button" id="btn-toggle-notes-summary" class="btn-secondary" onclick="toggleDrawer('notesSummary')">
+          🗒️ Samlade anteckningar (<span id="notes-summary-count">0</span>)
         </button>
         <button type="button" class="btn-primary" onclick="openNewCustomerModal()">
           ➕ Ny kund
@@ -1111,6 +1120,49 @@
           ☁️ Moln / Konto
         </button>
       </div>
+    </section>
+
+    <!-- DRAWER 0: VECKODOKUMENT (SAMLAD KÖRLISTA + MANUELLA UPPGIFTER) -->
+    <section id="drawer-weeklyDoc" class="drawer hidden" aria-label="Veckodokument">
+      <div class="drawer-header">
+        <div class="drawer-title">📋 Veckodokument &amp; Arbetsorder</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-secondary btn-sm" onclick="copyWeeklyDocText()">📋 Kopiera lista</button>
+          <button type="button" class="btn-secondary btn-sm" onclick="toggleDrawer('weeklyDoc')">✕ Stäng</button>
+        </div>
+      </div>
+
+      <div class="week-nav">
+        <button type="button" class="btn-secondary btn-sm" onclick="changeSelectedWeek(-1)">◀ Föregående</button>
+        <select id="weekdoc-selector" class="compact-select" aria-label="Välj vecka för dokument" onchange="setSelectedWeek(this.value)"></select>
+        <button type="button" class="btn-secondary btn-sm" onclick="changeSelectedWeek(1)">Nästa ▶</button>
+        <button type="button" class="btn-blue btn-sm" onclick="goToCurrentWeek()">Nuvarande vecka (v.<span id="weekdoc-current-label"></span>)</button>
+      </div>
+
+      <!-- KONTORETS MANUELLA INMATNING -->
+      <div style="background:var(--bg-subtle); border:1px solid var(--primary-border); border-radius:10px; padding:12px; margin-bottom:12px;">
+        <div style="font-weight:800; font-size:0.88rem; color:var(--primary); margin-bottom:8px;">
+          ➕ Lägg in manuell arbetsuppgift för Vecka <span id="weekdoc-add-week-label"></span> (Kontoret)
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:8px; align-items:end;">
+          <div>
+            <label for="weekdoc-manual-customer" style="display:block; font-size:0.75rem; font-weight:700; margin-bottom:2px;">Kund / Plats (valfritt):</label>
+            <select id="weekdoc-manual-customer" class="compact-select" style="width:100%; min-height:38px; font-size:0.84rem;"></select>
+          </div>
+          <div>
+            <label for="weekdoc-manual-text" style="display:block; font-size:0.75rem; font-weight:700; margin-bottom:2px;">Arbetsuppgift *</label>
+            <input type="text" id="weekdoc-manual-text" class="form-input" style="min-height:38px; padding:6px 10px; font-size:0.86rem; background:#ffffff;" placeholder="T.ex. Plantera buskar, laga bevattning..." onkeydown="if(event.key==='Enter') addManualWeeklyTask()">
+          </div>
+          <div>
+            <button type="button" class="btn-primary btn-sm" style="width:100%; min-height:38px;" onclick="addManualWeeklyTask()">
+              ➕ Lägg i veckodokument
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p id="weekdoc-stats" style="font-size:0.88rem; color:var(--text-muted); margin-bottom:10px; font-weight:700;"></p>
+      <div id="weekdoc-list" style="display:flex; flex-direction:column; gap:8px;"></div>
     </section>
 
     <!-- DRAWER 1: VECKOSCHEMA (KÖRLISTA) -->
@@ -1287,6 +1339,22 @@
       </div>
     </section>
 
+    <!-- DRAWER 5: SAMLADE FÄLTANTECKNINGAR -->
+    <section id="drawer-notesSummary" class="drawer hidden" aria-label="Samlade anteckningar">
+      <div class="drawer-header">
+        <div class="drawer-title">🗒️ Samlade anteckningar (Dokumentöversikt)</div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="btn-primary btn-sm" onclick="copyFieldNotesSummary()">📋 Kopiera alla</button>
+          <button type="button" class="btn-secondary btn-sm" onclick="downloadFieldNotesTxt()">📄 Ladda ner (.txt)</button>
+          <button type="button" class="btn-secondary btn-sm" onclick="toggleDrawer('notesSummary')">✕ Stäng</button>
+        </div>
+      </div>
+      <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:10px;">
+        Här samlas alla anteckningar som skrivits in på kundkorten automatiskt. Bocka av/rensa en anteckning när åtgärden är utförd eller beställd.
+      </p>
+      <div id="notes-summary-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </section>
+
     <!-- SÖK & FILTERPANEL -->
     <section class="panel" aria-label="Sök och filtrera">
       <div class="search-row">
@@ -1408,6 +1476,9 @@
             </li>
             <li>
               <strong>⚡ Masshantering:</strong> Gör samma ändring på många kunder med ett klick – t.ex. lägg till <em>Vårstädning</em> på alla aktiva kunder, klarmarkera ett moment eller återställ inför en ny säsong.
+            </li>
+            <li>
+              <strong>🗒️ Samlade anteckningar:</strong> Samlar alla fältanteckningar från kundkorten i ett gemensamt dokument så ni enkelt kan se inköpsbehov och avvikelser från fältet.
             </li>
           </ul>
         </div>
@@ -2116,7 +2187,8 @@
             safeStorage.setItem(STORAGE_KEY, JSON.stringify({
               customers: state.customers,
               selectedWeek: state.selectedWeek,
-              officePhone: state.officePhone
+              officePhone: state.officePhone,
+              manualWeeklyTasks: state.manualWeeklyTasks || {}
             }));
             renderAll();
             isRemoteUpdate = false;
@@ -2215,6 +2287,7 @@
         customers: state.customers,
         selectedWeek: state.selectedWeek,
         officePhone: state.officePhone || '',
+        manualWeeklyTasks: state.manualWeeklyTasks || {},
         updatedAt: nowIso
       };
 
@@ -2465,6 +2538,7 @@
 
     let state = {
       customers: [],
+      manualWeeklyTasks: {},
       searchQuery: '',
       hideInactive: false,
       activeFilter: 'all_active',
@@ -2476,6 +2550,7 @@
       expandedCustomerIds: {},
       expandedTaskPickerId: null,
       expandedCompletedIds: {},
+      expandedQuickNoteIds: {},
       selectedWeekSetupIds: {},
       topSectionCollapsed: false
     };
@@ -2632,7 +2707,8 @@
         gateCode: raw && raw.gateCode ? String(raw.gateCode) : '',
         mowerCode: raw && raw.mowerCode ? String(raw.mowerCode) : '',
         timerInfo: raw && raw.timerInfo ? String(raw.timerInfo) : '',
-        extraInfo: raw && raw.extraInfo ? String(raw.extraInfo) : ''
+        extraInfo: raw && raw.extraInfo ? String(raw.extraInfo) : '',
+        fieldNote: raw && raw.fieldNote ? String(raw.fieldNote) : ''
       };
     }
 
@@ -2649,7 +2725,8 @@
         safeStorage.setItem(STORAGE_KEY, JSON.stringify({
           customers: state.customers,
           selectedWeek: state.selectedWeek,
-          officePhone: state.officePhone || ''
+          officePhone: state.officePhone || '',
+          manualWeeklyTasks: state.manualWeeklyTasks || {}
         }));
         if (typeof window.saveStateToCloud === 'function' && (isCloudSyncing || getJsonBinConfig())) {
           window.saveStateToCloud();
@@ -2692,6 +2769,9 @@
         }
         if (loaded.officePhone) {
           state.officePhone = String(loaded.officePhone).trim();
+        }
+        if (loaded.manualWeeklyTasks && typeof loaded.manualWeeklyTasks === 'object') {
+          state.manualWeeklyTasks = loaded.manualWeeklyTasks;
         }
       } else {
         state.customers = buildDefaultCustomers();
@@ -2794,12 +2874,8 @@
     }
 
     function buildOfficeSmsBody(cust) {
-      const title = cust.name || cust.contactName || 'Okänd kund';
-      const details = [];
-      if (cust.fullAddress && cust.fullAddress !== cust.name) details.push(cust.fullAddress);
-      if (cust.contactName && cust.name) details.push(cust.contactName);
-      const suffix = details.length > 0 ? ` (${details.join(', ')})` : '';
-      return `Gäller kund: ${title}${suffix} – `;
+      const title = cust.name || 'Okänd kund';
+      return `Gäller kund: ${title} – `;
     }
 
     function setOfficePhoneNumber(val) {
@@ -3064,606 +3140,14 @@
       renderCustomerCards();
     }
 
-    function toggleExpandAllCards() {
-      const visible = getFilteredCustomers();
-      const allExpanded = visible.length > 0 && visible.every(c => Boolean(state.expandedCustomerIds[c.id]));
-      if (allExpanded) {
-        state.expandedCustomerIds = {};
-        state.expandedTaskPickerId = null;
-      } else {
-        visible.forEach(c => {
-          state.expandedCustomerIds[c.id] = true;
-        });
-      }
+    function toggleQuickNoteBox(customerId) {
+      state.expandedQuickNoteIds[customerId] = !state.expandedQuickNoteIds[customerId];
       renderCustomerCards();
-    }
-
-    function toggleDrawer(drawerName) {
-      state.openDrawer = state.openDrawer === drawerName ? null : drawerName;
-      renderDrawers();
-    }
-
-    function setActiveFilter(filterId) {
-      state.activeFilter = filterId;
-      const isTaskFilter = SEASONAL_TASKS.some(t => t.id === filterId);
-      if (isTaskFilter && !['todo', 'done', 'all', 'r1', 'r2'].includes(state.taskSubFilter)) {
-        state.taskSubFilter = 'todo';
-      }
-      if (filterId !== 'hackklippning' && (state.taskSubFilter === 'r1' || state.taskSubFilter === 'r2')) {
-        state.taskSubFilter = 'todo';
-      }
-      renderAll();
-    }
-
-    function setTaskSubFilter(sub) {
-      state.taskSubFilter = sub;
-      renderAll();
-    }
-
-    function handleSearchInput(val) {
-      state.searchQuery = val;
-      const mainInp = document.getElementById('search-input');
-      if (mainInp && mainInp.value !== val) mainInp.value = val;
-      const quickInp = document.getElementById('quick-search-input');
-      if (quickInp && quickInp.value !== val) quickInp.value = val;
-      document.getElementById('clear-search-btn').classList.toggle('hidden', !val);
-      const clearQuickBtn = document.getElementById('clear-quick-search-btn');
-      if (clearQuickBtn) clearQuickBtn.classList.toggle('hidden', !val);
-      renderCustomerCards();
-    }
-
-    function clearSearch() {
-      state.searchQuery = '';
-      const inp = document.getElementById('search-input');
-      if (inp) inp.value = '';
-      const quickInp = document.getElementById('quick-search-input');
-      if (quickInp) quickInp.value = '';
-      document.getElementById('clear-search-btn').classList.add('hidden');
-      const clearQuickBtn = document.getElementById('clear-quick-search-btn');
-      if (clearQuickBtn) clearQuickBtn.classList.add('hidden');
-      renderCustomerCards();
-    }
-
-    function clearSearch() {
-      state.searchQuery = '';
-      const inp = document.getElementById('search-input');
-      if (inp) inp.value = '';
-      document.getElementById('clear-search-btn').classList.add('hidden');
-      renderCustomerCards();
-    }
-
-    function toggleHideInactive(checked) {
-      state.hideInactive = checked;
-      renderAll();
-    }
-
-    function toggleTaskAssigned(customerId, taskId) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust) return;
-      const cur = cust.tasks[taskId];
-      if (taskId === 'hackklippning') {
-        const nextAssigned = !(cur && cur.assigned);
-        cust.tasks[taskId] = syncHedgeEntry({
-          assigned: nextAssigned,
-          count: (cur && cur.count) || 1,
-          done1: false,
-          done2: false
-        });
-      } else if (taskId === 'grasklippning' || taskId === 'godsling' || taskId === 'grasmatta_godsling' || taskId === 'sprutning') {
-        const nextAssigned = !(cur && cur.assigned);
-        cust.tasks[taskId] = {
-          assigned: nextAssigned,
-          done: false,
-          interval: cur ? cur.interval : (taskId === 'grasklippning' ? '2v_even' : '6v'),
-          startWeek: cur ? cur.startWeek : (taskId === 'grasklippning' ? 19 : taskId === 'sprutning' ? 15 : 13),
-          notes: cur ? cur.notes : '',
-          history: cur ? cur.history : {}
-        };
-      } else {
-        cust.tasks[taskId] = {
-          assigned: !(cur && cur.assigned),
-          done: false
-        };
-      }
-      saveState();
-      renderAll();
-    }
-
-    function setTaskStartWeek(customerId, taskId, weekVal) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust || !cust.tasks[taskId]) return;
-      cust.tasks[taskId].startWeek = Number(weekVal) || 1;
-      saveState();
-      renderAll();
-    }
-
-    function setTaskInterval(customerId, taskId, interval) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust || !cust.tasks[taskId]) return;
-      cust.tasks[taskId].interval = interval;
-      saveState();
-      renderAll();
-    }
-
-    function setSprutningNotes(customerId, notes) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust || !cust.tasks.sprutning) return;
-      cust.tasks.sprutning.notes = notes;
-      saveState();
-    }
-
-    function setHedgeMode(customerId, mode) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust) return;
-      const cur = cust.tasks.hackklippning || { assigned: false, count: 1, done1: false, done2: false };
-      if (mode === 'none') {
-        cust.tasks.hackklippning = syncHedgeEntry({ assigned: false, count: 1, done1: false, done2: false });
-      } else {
-        const count = mode === 2 ? 2 : 1;
-        cust.tasks.hackklippning = syncHedgeEntry({
-          assigned: true,
-          count,
-          done1: Boolean(cur.done1),
-          done2: count === 2 ? Boolean(cur.done2) : false
-        });
-      }
-      saveState();
-      renderAll();
-    }
-
-    function toggleHedgeRound(customerId, roundNum) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust || !cust.tasks.hackklippning) return;
-      const h = cust.tasks.hackklippning;
-      if (!h.assigned) h.assigned = true;
-      if (roundNum === 1) {
-        h.done1 = !h.done1;
-      } else {
-        h.count = 2;
-        h.done2 = !h.done2;
-      }
-      cust.tasks.hackklippning = syncHedgeEntry(h);
-      saveState();
-      renderAll();
-    }
-
-    function toggleTaskDone(customerId, taskId) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust || !cust.tasks[taskId] || !cust.tasks[taskId].assigned) return;
-      if (taskId === 'hackklippning') {
-        const h = cust.tasks.hackklippning;
-        if (h.count === 2) {
-          if (!h.done1) {
-            h.done1 = true;
-          } else if (!h.done2) {
-            h.done2 = true;
-          } else {
-            h.done1 = false;
-            h.done2 = false;
-          }
-          cust.tasks.hackklippning = syncHedgeEntry(h);
-        } else {
-          h.done1 = !h.done1;
-          cust.tasks.hackklippning = syncHedgeEntry(h);
-        }
-      } else if (taskId === 'grasklippning' || taskId === 'godsling' || taskId === 'grasmatta_godsling' || taskId === 'sprutning') {
-        const item = cust.tasks[taskId];
-        item.done = !item.done;
-        if (item.done) {
-          item.history[String(state.recurringWeek)] = true;
-        } else {
-          delete item.history[String(state.recurringWeek)];
-        }
-      } else {
-        const nextDone = !cust.tasks[taskId].done;
-        cust.tasks[taskId].done = nextDone;
-        if (taskId === 'hoststadning' && nextDone) {
-          cust.seasonResumedBySpring = false;
-          if (cust.pauseAfterAutumnClean && cust.weekSchedule && cust.weekSchedule !== 'none') {
-            showToast(`Höststädning klar – veckoskötsel pausad för ${cust.name} tills Vårstädning görs.`);
-          }
-        } else if (taskId === 'varstadning' && nextDone) {
-          if (cust.pauseAfterAutumnClean) {
-            cust.seasonResumedBySpring = true;
-            if (cust.tasks.hoststadning) {
-              cust.tasks.hoststadning.done = false;
-            }
-          }
-          if (cust.startAfterSpringClean && cust.weekSchedule && cust.weekSchedule !== 'none') {
-            showToast(`Vårstädning klar – Period 1 i veckoskötsel är nu aktiverad för ${cust.name}! 🌱`);
-          } else if (cust.pauseAfterAutumnClean) {
-            showToast(`Vårstädning klar – veckoskötsel inkopplad igen för ${cust.name}! 🌱`);
-          }
-        }
-      }
-      saveState();
-      renderAll();
-    }
-
-    function changeRecurringWeek(delta) {
-      let next = state.recurringWeek + delta;
-      if (next < 1) next = 52;
-      if (next > 52) next = 1;
-      state.recurringWeek = next;
-      renderRecurringDrawer();
-    }
-
-    function goToCurrentRecurringWeek() {
-      state.recurringWeek = CURRENT_WEEK;
-      renderRecurringDrawer();
-    }
-
-    function toggleRecurringTaskDoneForWeek(customerId, taskId) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust || !cust.tasks[taskId] || !cust.tasks[taskId].assigned) return;
-      const item = cust.tasks[taskId];
-      const wkKey = String(state.recurringWeek);
-      if (item.history[wkKey]) {
-        delete item.history[wkKey];
-        item.done = false;
-      } else {
-        item.history[wkKey] = true;
-        item.done = true;
-      }
-      saveState();
-      renderRecurringDrawer();
-      renderCustomerCards();
-    }
-
-    function setRecurringInterval(customerId, taskId, interval) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust || !cust.tasks[taskId]) return;
-      cust.tasks[taskId].interval = interval;
-      saveState();
-      renderRecurringDrawer();
-    }
-
-    function setCustomerWeekPeriod(customerId, field, rawVal) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust) return;
-      if (field === 'pauseAfterAutumnClean') {
-        cust.pauseAfterAutumnClean = Boolean(rawVal);
-      } else if (field === 'weekStartMode') {
-        if (rawVal === 'spring') {
-          cust.startAfterSpringClean = true;
-          cust.weekStart = null;
-        } else {
-          cust.startAfterSpringClean = false;
-          cust.weekStart = rawVal !== '' ? Number(rawVal) : null;
-        }
-      } else if (field === 'weekEnd') {
-        cust.weekEnd = rawVal !== '' ? Number(rawVal) : null;
-      } else if (field === 'period2Schedule') {
-        cust.period2Schedule = rawVal;
-      } else if (field === 'period2Start') {
-        cust.period2Start = rawVal !== '' ? Number(rawVal) : null;
-      } else if (field === 'period2End') {
-        cust.period2End = rawVal !== '' ? Number(rawVal) : null;
-      }
-      saveState();
-      renderAll();
-    }
-
-    function setCustomerWeekSchedule(customerId, newVal) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust) return;
-      cust.weekSchedule = newVal;
-      saveState();
-      renderAll();
-    }
-
-    function toggleWeekSetupSelect(customerId) {
-      if (state.selectedWeekSetupIds[customerId]) {
-        delete state.selectedWeekSetupIds[customerId];
-      } else {
-        state.selectedWeekSetupIds[customerId] = true;
-      }
-      renderWeekSetupDrawer();
-    }
-
-    function selectAllWeekSetupCustomers(selectAll) {
-      const qMain = (document.getElementById('week-setup-search').value || '').trim().toLowerCase();
-      const pickerInput = document.getElementById('bulk-week-picker-search');
-      const qPicker = (pickerInput ? pickerInput.value : '').trim().toLowerCase();
-      const q = qPicker || qMain;
-      const visible = state.customers.filter(c => !c.hidden && (!q || c.name.toLowerCase().includes(q)));
-      if (selectAll) {
-        visible.forEach(c => { state.selectedWeekSetupIds[c.id] = true; });
-      } else {
-        state.selectedWeekSetupIds = {};
-      }
-      renderWeekSetupDrawer();
-    }
-
-    function applyBulkWeekSetup() {
-      const selectedIds = Object.keys(state.selectedWeekSetupIds).filter(id => state.selectedWeekSetupIds[id]);
-      if (selectedIds.length === 0) {
-        showToast('Kryssa i minst en kund i listan nedan först.');
-        return;
-      }
-
-      const p1Rule = document.getElementById('bulk-week-p1').value;
-      const p1StartRaw = document.getElementById('bulk-week-p1-start').value;
-      const p1EndRaw = document.getElementById('bulk-week-p1-end').value;
-      const p2Rule = document.getElementById('bulk-week-p2').value;
-      const p2EndRaw = document.getElementById('bulk-week-p2-end').value;
-
-      const p1End = p1EndRaw !== '' ? Number(p1EndRaw) : null;
-      const p2End = p2EndRaw !== '' ? Number(p2EndRaw) : null;
-
-      let updatedCount = 0;
-      selectedIds.forEach(id => {
-        const cust = state.customers.find(c => c.id === id);
-        if (!cust) return;
-        cust.weekSchedule = p1Rule;
-        if (p1Rule === 'none') {
-          cust.period2Schedule = 'none';
-          cust.weekStart = null;
-          cust.weekEnd = null;
-          cust.period2Start = null;
-          cust.period2End = null;
-        } else {
-          if (p1StartRaw === 'spring') {
-            cust.startAfterSpringClean = true;
-            cust.weekStart = null;
-          } else {
-            cust.startAfterSpringClean = false;
-            cust.weekStart = p1StartRaw !== '' ? Number(p1StartRaw) : null;
-          }
-          cust.weekEnd = p1End;
-          cust.period2Schedule = p2Rule;
-          cust.period2Start = (p2Rule !== 'none' && p1End && p1End < 52) ? (p1End + 1) : null;
-          cust.period2End = p2Rule !== 'none' ? p2End : null;
-          cust.pauseAfterAutumnClean = true;
-        }
-        updatedCount++;
-      });
-
-      state.selectedWeekSetupIds = {};
-      saveState();
-      renderAll();
-      showToast(`Veckoskötsel uppdaterad för ${updatedCount} kunder! ✓`);
-    }
-
-    function toggleWeekCompleted(customerId, weekNum) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust) return;
-      const key = String(weekNum);
-      if (cust.completedWeeks[key]) {
-        delete cust.completedWeeks[key];
-      } else {
-        cust.completedWeeks[key] = true;
-      }
-      saveState();
-      renderAll();
-    }
-
-    function toggleTaskPicker(customerId) {
-      state.expandedTaskPickerId = state.expandedTaskPickerId === customerId ? null : customerId;
-      renderCustomerCards();
-    }
-
-    function hideCustomer(customerId) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust) return;
-      cust.hidden = true;
-      saveState();
-      renderAll();
-      showToast(`"${cust.name}" doldes från aktiva listan.`, () => {
-        cust.hidden = false;
-        saveState();
-        renderAll();
-      });
-    }
-
-    function unhideCustomer(customerId) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust) return;
-      cust.hidden = false;
-      saveState();
-      renderAll();
-      showToast(`"${cust.name}" visas nu i aktiva listan igen.`);
-    }
-
-    function unhideAllCustomers() {
-      state.customers.forEach(c => { c.hidden = false; });
-      state.activeFilter = 'all_active';
-      saveState();
-      renderAll();
-      showToast('Alla dolda kunder har återställts.');
-    }
-
-    function requestDeleteCustomer(customerId) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust) return;
-      pendingDeleteCustomerId = customerId;
-
-      const pw = getStoredTeamSyncPassword();
-      const descEl = document.getElementById('delete-cust-desc');
-      const pwInput = document.getElementById('delete-cust-pw-input');
-      const confirmWrap = document.getElementById('delete-cust-pw-confirm-wrap');
-      const confirmInput = document.getElementById('delete-cust-pw-confirm');
-
-      if (descEl) {
-        descEl.innerHTML = `Du håller på att ta bort kunden <strong>${escapeHtml(cust.name)}</strong> permanent från listan.`;
-      }
-      if (pwInput) pwInput.value = '';
-      if (confirmInput) confirmInput.value = '';
-
-      if (confirmWrap) {
-        // Om inget lösenord finns sparat ännu får användaren skapa ett i samband med borttagningen
-        confirmWrap.classList.toggle('hidden', Boolean(pw));
-      }
-
-      openModal('modal-delete-customer');
-      setTimeout(() => {
-        if (pwInput) pwInput.focus();
-      }, 60);
-    }
-
-    function confirmDeleteCustomer() {
-      if (!pendingDeleteCustomerId) return;
-      const cust = state.customers.find(c => c.id === pendingDeleteCustomerId);
-      if (!cust) {
-        closeModal('modal-delete-customer');
-        pendingDeleteCustomerId = null;
-        return;
-      }
-
-      const storedPw = getStoredTeamSyncPassword();
-      const enteredPw = (document.getElementById('delete-cust-pw-input').value || '').trim();
-
-      if (!enteredPw) {
-        showToast('Ange ett lösenord för att ta bort kunden.');
-        return;
-      }
-
-      if (!storedPw) {
-        const confirmPw = (document.getElementById('delete-cust-pw-confirm').value || '').trim();
-        if (enteredPw !== confirmPw) {
-          showToast('Lösenorden matchar inte – försök igen.');
-          return;
-        }
-        configStore.set(TEAMSYNC_PW_KEY, enteredPw);
-        updateTeamSyncLockUI();
-      } else if (enteredPw !== storedPw) {
-        showToast('Fel lösenord! Kunden togs inte bort. 🔒');
-        const pwInput = document.getElementById('delete-cust-pw-input');
-        if (pwInput) {
-          pwInput.value = '';
-          pwInput.focus();
-        }
-        return;
-      }
-
-      const deletedName = cust.name;
-      state.customers = state.customers.filter(c => c.id !== pendingDeleteCustomerId);
-      delete state.expandedCustomerIds[pendingDeleteCustomerId];
-      if (state.expandedTaskPickerId === pendingDeleteCustomerId) {
-        state.expandedTaskPickerId = null;
-      }
-      pendingDeleteCustomerId = null;
-
-      saveState();
-      closeModal('modal-delete-customer');
-      renderAll();
-      showToast(`Kunden "${deletedName}" har tagits bort permanent. 🗑️`);
-    }
-
-    function cycleMatrixCell(customerId, taskId) {
-      const cust = state.customers.find(c => c.id === customerId);
-      if (!cust) return;
-      const cur = cust.tasks[taskId];
-      if (taskId === 'hackklippning') {
-        if (!cur || !cur.assigned) {
-          cust.tasks[taskId] = syncHedgeEntry({ assigned: true, count: 1, done1: false, done2: false });
-        } else if (cur.count === 1 && !cur.done1) {
-          cust.tasks[taskId] = syncHedgeEntry({ assigned: true, count: 1, done1: true, done2: false });
-        } else if (cur.count === 1 && cur.done1) {
-          cust.tasks[taskId] = syncHedgeEntry({ assigned: true, count: 2, done1: false, done2: false });
-        } else if (cur.count === 2 && !cur.done1 && !cur.done2) {
-          cust.tasks[taskId] = syncHedgeEntry({ assigned: true, count: 2, done1: true, done2: false });
-        } else if (cur.count === 2 && cur.done1 && !cur.done2) {
-          cust.tasks[taskId] = syncHedgeEntry({ assigned: true, count: 2, done1: true, done2: true });
-        } else {
-          cust.tasks[taskId] = syncHedgeEntry({ assigned: false, count: 1, done1: false, done2: false });
-        }
-      } else {
-        if (!cur || !cur.assigned) {
-          cust.tasks[taskId] = { assigned: true, done: false };
-        } else if (!cur.done) {
-          cust.tasks[taskId] = { assigned: true, done: true };
-        } else {
-          cust.tasks[taskId] = { assigned: false, done: false };
-        }
-      }
-      saveState();
-      renderAll();
-    }
-
-    function executeBulkAction() {
-      const taskId = document.getElementById('bulk-task').value;
-      const action = document.getElementById('bulk-action').value;
-      const scope = document.getElementById('bulk-scope').value;
-
-      let targets = [];
-      if (scope === 'visible') {
-        targets = getFilteredCustomers();
-      } else if (scope === 'all') {
-        targets = state.customers;
-      } else {
-        targets = state.customers.filter(c => !c.hidden);
-      }
-
-      if (targets.length === 0) {
-        showToast('Inga kunder matchade urvalet.');
-        return;
-      }
-
-      targets.forEach(c => {
-        const cur = c.tasks[taskId];
-        if (action === 'hedge_2x') {
-          const prev = c.tasks.hackklippning || { done1: false, done2: false };
-          c.tasks.hackklippning = syncHedgeEntry({
-            assigned: true,
-            count: 2,
-            done1: Boolean(prev.done1),
-            done2: Boolean(prev.done2)
-          });
-        } else if (action === 'hedge_1x') {
-          const prev = c.tasks.hackklippning || { done1: false };
-          c.tasks.hackklippning = syncHedgeEntry({
-            assigned: true,
-            count: 1,
-            done1: Boolean(prev.done1),
-            done2: false
-          });
-        } else if (taskId === 'hackklippning') {
-          const count = (cur && cur.count === 2) ? 2 : 1;
-          if (action === 'assign_todo') {
-            c.tasks.hackklippning = syncHedgeEntry({ assigned: true, count, done1: Boolean(cur && cur.done1), done2: Boolean(cur && cur.done2) });
-          } else if (action === 'mark_done') {
-            if (cur && cur.assigned) c.tasks.hackklippning = syncHedgeEntry({ assigned: true, count, done1: true, done2: count === 2 });
-          } else if (action === 'assign_done') {
-            c.tasks.hackklippning = syncHedgeEntry({ assigned: true, count, done1: true, done2: count === 2 });
-          } else if (action === 'reset_todo') {
-            if (cur && cur.assigned) c.tasks.hackklippning = syncHedgeEntry({ assigned: true, count, done1: false, done2: false });
-          } else if (action === 'remove') {
-            c.tasks.hackklippning = syncHedgeEntry({ assigned: false, count: 1, done1: false, done2: false });
-          }
-        } else {
-          if (action === 'assign_todo') {
-            c.tasks[taskId] = { assigned: true, done: cur ? cur.done : false };
-          } else if (action === 'mark_done') {
-            if (cur && cur.assigned) c.tasks[taskId].done = true;
-          } else if (action === 'assign_done') {
-            c.tasks[taskId] = { assigned: true, done: true };
-          } else if (action === 'reset_todo') {
-            if (cur && cur.assigned) c.tasks[taskId].done = false;
-          } else if (action === 'remove') {
-            c.tasks[taskId] = { assigned: false, done: false };
-          }
-        }
-      });
-
-      saveState();
-      renderAll();
-      const taskObj = SEASONAL_TASKS.find(t => t.id === taskId);
-      const label = (action === 'hedge_2x' || action === 'hedge_1x') ? 'Häckklippning' : (taskObj ? taskObj.label : '');
-      showToast(`Massändring utförd för ${targets.length} kunder (${label}).`);
-    }
-
-    function openSeasonResetModal() {
-      const storedPw = getStoredTeamSyncPassword();
-      const pwWrap = document.getElementById('season-reset-pw-wrap');
-      const pwInput = document.getElementById('season-reset-pw-input');
-      if (pwInput) pwInput.value = '';
-      if (pwWrap) {
-        pwWrap.classList.toggle('hidden', !storedPw);
-      }
-      openModal('modal-season-reset');
-      if (storedPw && pwInput) {
-        setTimeout(() => pwInput.focus(), 60);
+      if (state.expandedQuickNoteIds[customerId]) {
+        setTimeout(() => {
+          const inp = document.getElementById(`quick-field-note-${customerId}`);
+          if (inp) inp.focus();
+        }, 40);
       }
     }
 
@@ -3874,7 +3358,7 @@
     }
 
     function exportCsv() {
-      const headers = ['Nr', 'Kund', 'Status', 'Veckoskötsel', ...SEASONAL_TASKS.map(t => t.label)];
+      const headers = ['Nr', 'Kund', 'Status', 'Veckoskötsel', ...SEASONAL_TASKS.map(t => t.label), 'Fältanteckning'];
       const weekLabelMap = Object.fromEntries(WEEK_OPTIONS.map(o => [o.value, o.label]));
 
       const rows = state.customers.map((c, idx) => {
@@ -3893,7 +3377,8 @@
           c.name,
           c.hidden ? 'Dold' : 'Aktiv',
           weekLabelMap[c.weekSchedule] || 'Ingen',
-          ...taskCols
+          ...taskCols,
+          c.fieldNote || ''
         ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(';');
       });
 
@@ -3993,6 +3478,18 @@
 
       const weekNumEl = document.getElementById('btn-week-num');
       if (weekNumEl) weekNumEl.textContent = state.selectedWeek;
+
+      const weekDocNumEl = document.getElementById('btn-weekdoc-num');
+      if (weekDocNumEl) weekDocNumEl.textContent = state.selectedWeek;
+
+      const headerWeekDocNumEl = document.getElementById('header-weekdoc-num');
+      if (headerWeekDocNumEl) headerWeekDocNumEl.textContent = state.selectedWeek;
+
+      const notesCountEl = document.getElementById('notes-summary-count');
+      if (notesCountEl) {
+        const countNotes = state.customers.filter(c => c.fieldNote && c.fieldNote.trim() !== '').length;
+        notesCountEl.textContent = countNotes;
+      }
     }
 
     function renderFilterTabs() {
@@ -4427,6 +3924,14 @@
             <textarea id="extra-info-${cust.id}" class="form-textarea" style="min-height:48px; padding:6px 8px; font-size:0.84rem; resize:vertical;" placeholder="Förvaringsplats, anteckningar, portkod, husdjur..." oninput="setCustomerExtraInfo('${cust.id}', this.value)">${escapeHtml(cust.extraInfo || '')}</textarea>
           </div>
 
+          <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:7px 9px; display:flex; flex-direction:column; gap:4px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+              <label for="field-note-${cust.id}" style="font-weight:800; font-size:0.85rem; color:#92400e;">📋 Anteckning (samlas i dokument):</label>
+              ${cust.fieldNote && cust.fieldNote.trim() ? `<button type="button" class="btn-secondary btn-sm" style="min-height:24px; padding:2px 8px; font-size:0.74rem;" onclick="clearCustomerFieldNote('${cust.id}')">✓ Rensa anteckning</button>` : ''}
+            </div>
+            <textarea id="field-note-${cust.id}" class="form-textarea" style="min-height:50px; padding:6px 8px; font-size:0.84rem; resize:vertical; background:#ffffff;" placeholder="T.ex. Behöver ny begränsningskabel, ta med 3 säckar jord, trasig platta..." oninput="setCustomerFieldNote('${cust.id}', this.value)">${escapeHtml(cust.fieldNote || '')}</textarea>
+          </div>
+
           <div class="card-week-row" style="flex-direction:column; align-items:stretch; gap:8px;">
             <div style="background:#ffffff; border:1px solid var(--border); border-radius:8px; padding:7px 9px; display:flex; flex-direction:column; gap:6px;">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
@@ -4486,17 +3991,31 @@
 
           <div class="card-footer">
             <button type="button" class="btn-secondary btn-sm" onclick="toggleTaskPicker('${cust.id}')">
-              ${isPickerOpen ? '▲ Dölj val' : '+/- Välj arbeten'}
+              ${isPickerOpen ? '▲ Dölj momentväljare' : '✏️ Välj arbeten'}
             </button>
-            <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end;">
-              ${cust.hidden
-                ? `<button type="button" class="btn-primary btn-sm" onclick="unhideCustomer('${cust.id}')">👁️ Visa kund igen</button>`
-                : `<button type="button" class="btn-secondary btn-sm" onclick="hideCustomer('${cust.id}')">👁️‍🗨️ Dölj kund</button>`
-              }
-              <button type="button" class="btn-danger-soft btn-sm" title="Ta bort kund permanent (kräver lösenord)" onclick="requestDeleteCustomer('${cust.id}')">
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" class="${cust.hidden ? 'btn-primary' : 'btn-danger-soft'} btn-sm" onclick="toggleCustomerHidden('${cust.id}')">
+                ${cust.hidden ? '👁️ Visa kund igen' : '🙈 Dölj kund'}
+              </button>
+              <button type="button" class="btn-danger-soft btn-sm" title="Ta bort kund permanent (kräver lösenord)" onclick="openDeleteCustomerModal('${cust.id}')">
                 🗑️ Ta bort
               </button>
             </div>
+          </div>
+        ` : '';
+
+        const isQuickNoteOpen = Boolean(state.expandedQuickNoteIds[cust.id]);
+        const hasFieldNote = Boolean(cust.fieldNote && cust.fieldNote.trim());
+        const quickNotePanelHtml = (!isCardExpanded && isQuickNoteOpen) ? `
+          <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:8px 10px; display:flex; flex-direction:column; gap:6px;" onclick="event.stopPropagation()">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
+              <label for="quick-field-note-${cust.id}" style="font-weight:800; font-size:0.83rem; color:#92400e;">📋 Anteckning (samlas i dokument):</label>
+              <div style="display:flex; gap:6px; align-items:center;">
+                ${hasFieldNote ? `<button type="button" class="btn-secondary btn-sm" style="min-height:26px; padding:2px 8px; font-size:0.74rem;" onclick="clearCustomerFieldNote('${cust.id}')">✓ Rensa</button>` : ''}
+                <button type="button" class="btn-primary btn-sm" style="min-height:26px; padding:2px 10px; font-size:0.74rem;" onclick="toggleQuickNoteBox('${cust.id}')">Klar ✓</button>
+              </div>
+            </div>
+            <textarea id="quick-field-note-${cust.id}" class="form-textarea" style="min-height:58px; padding:6px 8px; font-size:0.84rem; resize:vertical; background:#ffffff;" placeholder="Skriv anteckning här..." oninput="setCustomerFieldNote('${cust.id}', this.value)">${escapeHtml(cust.fieldNote || '')}</textarea>
           </div>
         ` : '';
 
@@ -4505,7 +4024,7 @@
             <div class="card-top" onclick="toggleCustomerCardExpand('${cust.id}')">
               <div style="min-width:0; flex:1;">
                 <div class="customer-name" id="card-title-name-${cust.id}">
-                  <span class="customer-index">#${originalIndex}</span>${cust.name ? `${escapeHtml(cust.name)}${buildNavigationLinkHtml(cust)}` : '<span style="color:var(--text-soft); font-style:italic;">(Ingen adress angiven)</span>'}<button type="button" class="nav-map-link" style="cursor:pointer;" title="Skicka SMS till kontoret om denna kund" onclick="event.stopPropagation(); handleOfficeSmsClick('${cust.id}')">📲 SMS kontoret</button>
+                  <span class="customer-index">#${originalIndex}</span>${cust.name ? `${escapeHtml(cust.name)}${buildNavigationLinkHtml(cust)}` : '<span style="color:var(--text-soft); font-style:italic;">(Ingen adress angiven)</span>'}<button type="button" class="nav-map-link" style="cursor:pointer;" title="Skicka SMS till kontoret om denna kund" onclick="event.stopPropagation(); handleOfficeSmsClick('${cust.id}')">📲 SMS kontoret</button><button type="button" class="nav-map-link" style="cursor:pointer; ${hasFieldNote ? 'background:#fef3c7; border-color:#fcd34d; color:#92400e;' : ''}" title="Skriv eller öppna anteckning" onclick="event.stopPropagation(); toggleQuickNoteBox('${cust.id}')">📋 Anteckning${hasFieldNote ? ' •' : ''}</button>
                 </div>
                 <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; align-items:center;">
                   ${cust.gateCode ? `<span class="badge" style="background:#e0f2fe; color:#0369a1;">🔑 ${escapeHtml(cust.gateCode)}</span>` : ''}
@@ -4522,6 +4041,7 @@
                 ${isCardExpanded ? '▲ Stäng' : '▼ Öppna'}
               </button>
             </div>
+            ${quickNotePanelHtml}
             ${cardBodyHtml}
           </article>
         `;
@@ -4532,7 +4052,8 @@
       const titleEl = document.getElementById(`card-title-name-${cust.id}`);
       if (titleEl) {
         const idx = state.customers.findIndex(c => c.id === cust.id) + 1;
-        titleEl.innerHTML = `<span class="customer-index">#${idx}</span>${cust.name ? `${escapeHtml(cust.name)}${buildNavigationLinkHtml(cust)}` : '<span style="color:var(--text-soft); font-style:italic;">(Ingen adress angiven)</span>'}<button type="button" class="nav-map-link" style="cursor:pointer;" title="Skicka SMS till kontoret om denna kund" onclick="event.stopPropagation(); handleOfficeSmsClick('${cust.id}')">📲 SMS kontoret</button>`;
+        const hasFieldNote = Boolean(cust.fieldNote && cust.fieldNote.trim());
+        titleEl.innerHTML = `<span class="customer-index">#${idx}</span>${cust.name ? `${escapeHtml(cust.name)}${buildNavigationLinkHtml(cust)}` : '<span style="color:var(--text-soft); font-style:italic;">(Ingen adress angiven)</span>'}<button type="button" class="nav-map-link" style="cursor:pointer;" title="Skicka SMS till kontoret om denna kund" onclick="event.stopPropagation(); handleOfficeSmsClick('${cust.id}')">📲 SMS kontoret</button><button type="button" class="nav-map-link" style="cursor:pointer; ${hasFieldNote ? 'background:#fef3c7; border-color:#fcd34d; color:#92400e;' : ''}" title="Skriv eller öppna anteckning" onclick="event.stopPropagation(); toggleQuickNoteBox('${cust.id}')">📋 Anteckning${hasFieldNote ? ' •' : ''}</button>`;
       }
     }
 
@@ -4593,471 +4114,500 @@
       saveState();
     }
 
+    function setCustomerFieldNote(customerId, note) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust) return;
+      cust.fieldNote = note;
+      saveState();
+      updateCardHeaderTitle(cust);
+      renderHeaderSummary();
+      if (state.openDrawer === 'notesSummary') {
+        renderNotesSummaryDrawer();
+      }
+    }
+
+    function clearCustomerFieldNote(customerId) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust) return;
+      const previousNote = cust.fieldNote || '';
+      cust.fieldNote = '';
+      saveState();
+      renderAll();
+      showToast(`Anteckning rensad för ${cust.name || 'kund'}.`, () => {
+        cust.fieldNote = previousNote;
+        saveState();
+        renderAll();
+      });
+    }
+
+    function buildFieldNotesPlainText() {
+      const withNotes = state.customers.filter(c => c.fieldNote && c.fieldNote.trim() !== '');
+      if (withNotes.length === 0) return '';
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const header = `SAMMANSTÄLLNING AV ANTECKNINGAR (${dateStr})\n==================================================\n\n`;
+      const blocks = withNotes.map((c, idx) => {
+        const title = c.name || 'Okänd kund';
+        const sub = (c.fullAddress && c.fullAddress !== c.name) ? c.fullAddress : '';
+        return `${idx + 1}. ${title}${sub ? ' (' + sub + ')' : ''}\n   ${c.fieldNote.trim().replace(/\n/g, '\n   ')}`;
+      });
+      return header + blocks.join('\n\n--------------------------------------------------\n\n');
+    }
+
+    function copyFieldNotesSummary() {
+      const text = buildFieldNotesPlainText();
+      if (!text) {
+        showToast('Det finns inga anteckningar att kopiera ännu.');
+        return;
+      }
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Alla anteckningar kopierade till urklipp! 📋');
+      } catch (e) {
+        showToast('Kunde inte kopiera automatiskt.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function downloadFieldNotesTxt() {
+      const text = buildFieldNotesPlainText();
+      if (!text) {
+        showToast('Det finns inga anteckningar att ladda ner ännu.');
+        return;
+      }
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `anteckningar-${new Date().toISOString().slice(0, 10)}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Sammanställning (.txt) nedladdad! 📄');
+    }
+
+    function renderNotesSummaryDrawer() {
+      const listEl = document.getElementById('notes-summary-list');
+      if (!listEl) return;
+      const withNotes = state.customers.filter(c => c.fieldNote && c.fieldNote.trim() !== '');
+
+      if (withNotes.length === 0) {
+        listEl.innerHTML = `
+          <div class="empty-box">
+            <p style="font-weight:700;">Inga aktiva anteckningar just nu.</p>
+            <p style="font-size:0.84rem; margin-top:4px;">Klicka på knappen <strong>📋 Anteckning</strong> på valfri kund i listan och skriv din anteckning så dyker den upp samlat här.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = withNotes.map(cust => {
+        const title = cust.name || 'Okänd kund';
+        const subParts = [];
+        if (cust.fullAddress && cust.fullAddress !== cust.name) subParts.push(cust.fullAddress);
+        if (cust.hidden) subParts.push('Dold kund');
+
+        return `
+          <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px;">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+              <div>
+                <div style="font-weight:800; font-size:0.95rem; color:var(--text-main);">
+                  ${escapeHtml(title)}
+                </div>
+                ${subParts.length > 0 ? `<div style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(subParts.join(' • '))}</div>` : ''}
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" class="btn-secondary btn-sm" onclick="state.expandedCustomerIds['${cust.id}']=true; renderCustomerCards(); document.getElementById('card-title-name-${cust.id}')?.scrollIntoView({behavior:'smooth', block:'center'});">
+                  ✏️ Öppna kund
+                </button>
+                <button type="button" class="btn-primary btn-sm" onclick="clearCustomerFieldNote('${cust.id}')">
+                  ✓ Åtgärdad / Rensa
+                </button>
+              </div>
+            </div>
+            <div style="background:#ffffff; border:1px solid #fde68a; border-radius:8px; padding:8px 10px; font-size:0.88rem; white-space:pre-wrap; color:var(--text-main);">${escapeHtml(cust.fieldNote.trim())}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function renderDrawers() {
-      const drawers = ['weekView', 'recurring', 'weekSetup', 'hedgeSetup', 'master', 'bulk'];
+      const drawers = ['weeklyDoc', 'weekView', 'recurring', 'weekSetup', 'hedgeSetup', 'master', 'bulk', 'notesSummary'];
       drawers.forEach(d => {
         const el = document.getElementById(`drawer-${d}`);
         if (el) el.classList.toggle('hidden', state.openDrawer !== d);
       });
 
+      const weekDocBtn = document.getElementById('btn-toggle-weekly-doc');
+      if (weekDocBtn) weekDocBtn.classList.toggle('active', state.openDrawer === 'weeklyDoc');
       document.getElementById('btn-toggle-week-view').classList.toggle('active', state.openDrawer === 'weekView');
       document.getElementById('btn-toggle-recurring').classList.toggle('active', state.openDrawer === 'recurring');
       document.getElementById('btn-toggle-week-setup').classList.toggle('active', state.openDrawer === 'weekSetup');
       document.getElementById('btn-toggle-hedge-setup').classList.toggle('active', state.openDrawer === 'hedgeSetup');
       document.getElementById('btn-toggle-master').classList.toggle('active', state.openDrawer === 'master');
       document.getElementById('btn-toggle-bulk').classList.toggle('active', state.openDrawer === 'bulk');
+      const notesBtn = document.getElementById('btn-toggle-notes-summary');
+      if (notesBtn) notesBtn.classList.toggle('active', state.openDrawer === 'notesSummary');
 
+      if (state.openDrawer === 'weeklyDoc') renderWeeklyDocDrawer();
       if (state.openDrawer === 'weekView') renderWeekViewDrawer();
       if (state.openDrawer === 'recurring') renderRecurringDrawer();
       if (state.openDrawer === 'weekSetup') renderWeekSetupDrawer();
       if (state.openDrawer === 'hedgeSetup') renderHedgeSetupDrawer();
       if (state.openDrawer === 'master') renderMasterDrawer();
       if (state.openDrawer === 'bulk') renderBulkDrawer();
+      if (state.openDrawer === 'notesSummary') renderNotesSummaryDrawer();
     }
 
-    function renderRecurringDrawer() {
-      const labelEl = document.getElementById('recurring-week-header-label');
-      if (labelEl) labelEl.textContent = `Vecka ${state.recurringWeek} (${state.recurringWeek % 2 === 0 ? 'Jämn v.' : 'Udda v.'})`;
+    function openWeeklyDocView() {
+      if (state.topSectionCollapsed) {
+        applyTopSectionCollapse(false);
+      }
+      state.openDrawer = 'weeklyDoc';
+      renderDrawers();
+      const el = document.getElementById('drawer-weeklyDoc');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
 
-      const listEl = document.getElementById('recurring-tasks-list');
+    function getWeeklyDocItemsForWeek(weekNum) {
+      const wkKey = String(weekNum);
+      const items = [];
       const activeCustomers = state.customers.filter(c => !c.hidden);
 
-      const relevant = activeCustomers.filter(c => {
-        const g = c.tasks.grasklippning;
-        const gd = c.tasks.godsling;
-        const ggd = c.tasks.grasmatta_godsling;
-        const s = c.tasks.sprutning;
-        return (g && g.assigned) || (gd && gd.assigned) || (ggd && ggd.assigned) || (s && s.assigned);
-      });
+      activeCustomers.forEach(cust => {
+        if (isCustomerScheduledForWeek(cust, weekNum)) {
+          const eff = getEffectiveScheduleForWeek(cust, weekNum);
+          const freqMap = { '1v': '1/V', '2v_even': '2/V Jämn', '2v_odd': '2/V Udda', '3v': '3/V', '4v': '1/Månad' };
+          const label = `Veckoskötsel (${freqMap[eff.rule] || eff.rule})`;
+          items.push({
+            kind: 'weekly',
+            customerId: cust.id,
+            customer: cust,
+            title: label,
+            done: Boolean(cust.completedWeeks && cust.completedWeeks[wkKey])
+          });
+        }
 
-      if (relevant.length === 0) {
-        listEl.innerHTML = `
-          <div class="empty-box" style="grid-column: 1 / -1;">
-            <p style="font-weight:700;">Inga kunder har tilldelats återkommande moment (gräsklippning, gödning eller sprutning) ännu.</p>
-            <p style="font-size:0.84rem; margin-top:4px;">Öppna en kunds kort och välj vilka återkommande arbeten som ska gälla.</p>
-          </div>
-        `;
-        return;
-      }
-
-      listEl.innerHTML = relevant.map(cust => {
         const grass = cust.tasks.grasklippning;
-        const god = cust.tasks.godsling;
-        const grasGod = cust.tasks.grasmatta_godsling;
-        const spr = cust.tasks.sprutning;
-
-        const wkKey = String(state.recurringWeek);
-
-        let grassHtml = '';
         if (grass && grass.assigned) {
           const startW = Number.isFinite(Number(grass.startWeek)) ? Number(grass.startWeek) : 13;
-          let grassWeekOptionsHtml = '';
-          for (let w = 1; w <= 52; w++) {
-            grassWeekOptionsHtml += `<option value="${w}" ${startW === w ? 'selected' : ''}>v.${w}</option>`;
+          let matchesGrass = false;
+          if (grass.interval === '1v') {
+            matchesGrass = weekNum >= startW;
+          } else if (weekNum >= startW) {
+            matchesGrass = ((weekNum - startW) % 2) === 0;
           }
-          const matchesGrass = (() => {
-            if (grass.interval === '1v') return true;
-            if (state.recurringWeek < startW) return false;
-            const diff = state.recurringWeek - startW;
-            return (diff / 2) % 1 === 0;
-          })();
-          const isDone = Boolean(grass.history && grass.history[wkKey]);
-          grassHtml = `
-            <div style="background:#ffffff; border:1px solid var(--border); border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:6px;">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-                <span style="font-weight:700; font-size:0.84rem;">🌱 Gräsklippning</span>
-                <div style="display:flex; gap:4px; align-items:center;">
-                  <select class="compact-select" style="min-height:26px; padding:2px 6px; font-size:0.75rem;" onchange="setTaskStartWeek('${cust.id}', 'grasklippning', this.value)" title="Startvecka">
-                    ${grassWeekOptionsHtml}
-                  </select>
-                  <select class="compact-select" style="min-height:26px; padding:2px 6px; font-size:0.75rem;" onchange="setRecurringInterval('${cust.id}', 'grasklippning', this.value)">
-                    <option value="2v_even" ${grass.interval === '2v_even' ? 'selected' : ''}>Varannan v.</option>
-                    <option value="1v" ${grass.interval === '1v' ? 'selected' : ''}>Varje vecka</option>
-                  </select>
-                </div>
-              </div>
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:0.78rem;">
-                <span style="color:${matchesGrass ? 'var(--primary)' : 'var(--text-soft)'}; font-weight:600;">
-                  ${matchesGrass ? '📅 Skall utföras v.' + state.recurringWeek : 'Ej denna vecka (från v.' + startW + ')'}
-                </span>
-                <button type="button" class="btn-sm ${isDone ? 'btn-primary' : 'btn-secondary'}" style="min-height:28px; padding:3px 8px; font-size:0.76rem;" onclick="toggleRecurringTaskDoneForWeek('${cust.id}', 'grasklippning')">
-                  ${isDone ? '✓ Utförd v.' + state.recurringWeek : '○ Bocka av v.' + state.recurringWeek}
-                </button>
-              </div>
-            </div>
-          `;
+          if (matchesGrass) {
+            items.push({
+              kind: 'recurring',
+              taskId: 'grasklippning',
+              customerId: cust.id,
+              customer: cust,
+              title: `🌱 Gräsklippning (${grass.interval === '1v' ? 'Varje vecka' : 'Varannan vecka'})`,
+              done: Boolean(grass.history && grass.history[wkKey])
+            });
+          }
         }
 
-        let godHtml = '';
+        const god = cust.tasks.godsling;
         if (god && god.assigned) {
           const startW = Number.isFinite(Number(god.startWeek)) ? Number(god.startWeek) : 13;
-          let weekOptionsHtml = '';
-          for (let w = 1; w <= 52; w++) {
-            weekOptionsHtml += `<option value="${w}" ${startW === w ? 'selected' : ''}>v.${w}</option>`;
+          const diff = weekNum - startW;
+          if (diff >= 0 && (diff % 6) === 0) {
+            const fertName = (weekNum >= 13 && weekNum <= 35) ? 'Trädgårdsgödning' : (weekNum > 35 ? 'Höstgödning' : 'Gödning');
+            items.push({
+              kind: 'recurring',
+              taskId: 'godsling',
+              customerId: cust.id,
+              customer: cust,
+              title: `🧪 ${fertName} (Var 6:e vecka)`,
+              done: Boolean(god.history && god.history[wkKey])
+            });
           }
-          const isGodWeek = (() => {
-            const diff = state.recurringWeek - startW;
-            if (diff < 0) return false;
-            return (diff / 6) % 1 === 0;
-          })();
-          const isDone = Boolean(god.history && god.history[wkKey]);
-          const fertilizerName = (state.recurringWeek >= 13 && state.recurringWeek <= 35) ? 'Trädgårdsgödning' : (state.recurringWeek > 35 ? 'Höstgödning' : 'Gödning');
-          godHtml = `
-            <div style="background:#ffffff; border:1px solid var(--border); border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:6px;">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-                <span style="font-weight:700; font-size:0.84rem;">🧪 ${fertilizerName}</span>
-                <select class="compact-select" style="min-height:26px; padding:2px 6px; font-size:0.75rem;" onchange="setTaskStartWeek('${cust.id}', 'godsling', this.value)" title="Välj startvecka">
-                  ${weekOptionsHtml}
-                </select>
-              </div>
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:0.78rem;">
-                <span style="color:${isGodWeek ? 'var(--accent-amber)' : 'var(--text-soft)'}; font-weight:600;">
-                  ${isGodWeek ? '⭐ ' + fertilizerName + ' v.' + state.recurringWeek : 'Intervall (var 6:e v från v.' + startW + ')'}
-                </span>
-                <button type="button" class="btn-sm ${isDone ? 'btn-primary' : 'btn-secondary'}" style="min-height:28px; padding:3px 8px; font-size:0.76rem;" onclick="toggleRecurringTaskDoneForWeek('${cust.id}', 'godsling')">
-                  ${isDone ? '✓ Utförd v.' + state.recurringWeek : '○ Bocka av'}
-                </button>
-              </div>
-            </div>
-          `;
         }
 
-        let grasGodHtml = '';
+        const grasGod = cust.tasks.grasmatta_godsling;
         if (grasGod && grasGod.assigned) {
           const startW = Number.isFinite(Number(grasGod.startWeek)) ? Number(grasGod.startWeek) : 13;
-          let weekOptionsHtml = '';
-          for (let w = 1; w <= 52; w++) {
-            weekOptionsHtml += `<option value="${w}" ${startW === w ? 'selected' : ''}>v.${w}</option>`;
+          const diff = weekNum - startW;
+          if (diff >= 0 && (diff % 6) === 0) {
+            const lawnName = (weekNum >= 13 && weekNum <= 35) ? 'Gräsmattagödning' : (weekNum > 35 ? 'Höstgödning' : 'Gräsmattagödning');
+            items.push({
+              kind: 'recurring',
+              taskId: 'grasmatta_godsling',
+              customerId: cust.id,
+              customer: cust,
+              title: `🌿 ${lawnName} (Var 6:e vecka)`,
+              done: Boolean(grasGod.history && grasGod.history[wkKey])
+            });
           }
-          const isGodWeek = (() => {
-            const diff = state.recurringWeek - startW;
-            if (diff < 0) return false;
-            return (diff / 6) % 1 === 0;
-          })();
-          const isDone = Boolean(grasGod.history && grasGod.history[wkKey]);
-          const lawnFertilizerName = (state.recurringWeek >= 13 && state.recurringWeek <= 35) ? 'Gräsmattagödning' : (state.recurringWeek > 35 ? 'Höstgödning' : 'Gräsmattagödning');
-          grasGodHtml = `
-            <div style="background:#ffffff; border:1px solid var(--border); border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:6px;">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-                <span style="font-weight:700; font-size:0.84rem;">🌿 ${lawnFertilizerName}</span>
-                <select class="compact-select" style="min-height:26px; padding:2px 6px; font-size:0.75rem;" onchange="setTaskStartWeek('${cust.id}', 'grasmatta_godsling', this.value)" title="Välj startvecka">
-                  ${weekOptionsHtml}
-                </select>
-              </div>
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:0.78rem;">
-                <span style="color:${isGodWeek ? 'var(--primary)' : 'var(--text-soft)'}; font-weight:600;">
-                  ${isGodWeek ? '⭐ ' + lawnFertilizerName + ' v.' + state.recurringWeek : 'Intervall (var 6:e v från v.' + startW + ')'}
-                </span>
-                <button type="button" class="btn-sm ${isDone ? 'btn-primary' : 'btn-secondary'}" style="min-height:28px; padding:3px 8px; font-size:0.76rem;" onclick="toggleRecurringTaskDoneForWeek('${cust.id}', 'grasmatta_godsling')">
-                  ${isDone ? '✓ Utförd v.' + state.recurringWeek : '○ Bocka av'}
-                </button>
-              </div>
-            </div>
-          `;
         }
 
-        let sprHtml = '';
+        const spr = cust.tasks.sprutning;
         if (spr && spr.assigned) {
           const startW = Number.isFinite(Number(spr.startWeek)) ? Number(spr.startWeek) : 15;
-          let weekOptionsHtml = '';
-          for (let w = 1; w <= 52; w++) {
-            weekOptionsHtml += `<option value="${w}" ${startW === w ? 'selected' : ''}>v.${w}</option>`;
+          if (weekNum === startW) {
+            items.push({
+              kind: 'recurring',
+              taskId: 'sprutning',
+              customerId: cust.id,
+              customer: cust,
+              title: `💧 Sprutning${spr.notes ? ' – ' + spr.notes : ''}`,
+              done: Boolean(spr.history && spr.history[wkKey])
+            });
           }
-          const isDone = Boolean(spr.history && spr.history[wkKey]);
-          sprHtml = `
-            <div style="background:#ffffff; border:1px solid var(--border); border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:6px;">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-                <span style="font-weight:700; font-size:0.84rem;">💧 Sprutning</span>
-                <select class="compact-select" style="min-height:26px; padding:2px 6px; font-size:0.75rem;" onchange="setTaskStartWeek('${cust.id}', 'sprutning', this.value)">
-                  ${weekOptionsHtml}
-                </select>
-              </div>
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px; font-size:0.78rem;">
-                <span style="color:${state.recurringWeek === startW ? 'var(--primary)' : 'var(--text-soft)'}; font-weight:600;">
-                  ${state.recurringWeek === startW ? '⭐ Planerad vecka v.' + startW : 'Vald start v.' + startW}
-                </span>
-                <button type="button" class="btn-sm ${isDone ? 'btn-primary' : 'btn-secondary'}" style="min-height:28px; padding:3px 8px; font-size:0.76rem;" onclick="toggleRecurringTaskDoneForWeek('${cust.id}', 'sprutning')">
-                  ${isDone ? '✓ Utförd v.' + state.recurringWeek : '○ Bocka av v.' + state.recurringWeek}
-                </button>
-              </div>
-            </div>
-          `;
         }
+      });
 
-        return `
-          <div class="week-customer-card" style="flex-direction:column; align-items:stretch; gap:8px;">
-            <div style="font-weight:800; font-size:0.94rem;">${escapeHtml(cust.name)}</div>
-            ${grassHtml}
-            ${godHtml}
-            ${grasGodHtml}
-            ${sprHtml}
-          </div>
-        `;
-      }).join('');
+      const manualList = (state.manualWeeklyTasks && Array.isArray(state.manualWeeklyTasks[wkKey]))
+        ? state.manualWeeklyTasks[wkKey]
+        : [];
+
+      manualList.forEach(m => {
+        const linkedCust = m.customerId ? state.customers.find(c => c.id === m.customerId) : null;
+        items.push({
+          kind: 'manual',
+          manualId: m.id,
+          customerId: linkedCust ? linkedCust.id : '',
+          customer: linkedCust,
+          customLocation: m.customLocation || '',
+          title: `📌 ${m.text}`,
+          done: Boolean(m.done)
+        });
+      });
+
+      items.sort((a, b) => {
+        const nameA = a.customer ? a.customer.name : (a.customLocation || 'Övrigt');
+        const nameB = b.customer ? b.customer.name : (b.customLocation || 'Övrigt');
+        return nameA.localeCompare(nameB, 'sv', { sensitivity: 'base', numeric: true });
+      });
+
+      return items;
     }
 
-    function renderWeekViewDrawer() {
-      document.getElementById('current-week-label').textContent = CURRENT_WEEK;
-      const sel = document.getElementById('week-selector');
-      if (sel.options.length === 0) {
+    function addManualWeeklyTask() {
+      const custSel = document.getElementById('weekdoc-manual-customer');
+      const textInp = document.getElementById('weekdoc-manual-text');
+      if (!textInp) return;
+      const text = textInp.value.trim();
+      if (!text) {
+        showToast('Skriv in en arbetsuppgift först.');
+        textInp.focus();
+        return;
+      }
+      const customerId = custSel ? custSel.value : '';
+      const wkKey = String(state.selectedWeek);
+      if (!state.manualWeeklyTasks || typeof state.manualWeeklyTasks !== 'object') {
+        state.manualWeeklyTasks = {};
+      }
+      if (!Array.isArray(state.manualWeeklyTasks[wkKey])) {
+        state.manualWeeklyTasks[wkKey] = [];
+      }
+      state.manualWeeklyTasks[wkKey].push({
+        id: `man_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        customerId,
+        text,
+        done: false
+      });
+      textInp.value = '';
+      saveState();
+      renderWeeklyDocDrawer();
+      showToast(`Lade till uppgift i Vecka ${state.selectedWeek}! ✓`);
+    }
+
+    function toggleManualWeeklyTaskDone(manualId) {
+      const wkKey = String(state.selectedWeek);
+      const list = state.manualWeeklyTasks && state.manualWeeklyTasks[wkKey];
+      if (!Array.isArray(list)) return;
+      const item = list.find(m => m.id === manualId);
+      if (!item) return;
+      item.done = !item.done;
+      saveState();
+      renderWeeklyDocDrawer();
+    }
+
+    function deleteManualWeeklyTask(manualId) {
+      const wkKey = String(state.selectedWeek);
+      const list = state.manualWeeklyTasks && state.manualWeeklyTasks[wkKey];
+      if (!Array.isArray(list)) return;
+      const idx = list.findIndex(m => m.id === manualId);
+      if (idx === -1) return;
+      list.splice(idx, 1);
+      saveState();
+      renderWeeklyDocDrawer();
+      showToast('Manuell uppgift borttagen.');
+    }
+
+    function toggleWeeklyDocRecurringDone(customerId, taskId) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust || !cust.tasks[taskId]) return;
+      if (!cust.tasks[taskId].history) cust.tasks[taskId].history = {};
+      const wkKey = String(state.selectedWeek);
+      cust.tasks[taskId].history[wkKey] = !cust.tasks[taskId].history[wkKey];
+      saveState();
+      renderWeeklyDocDrawer();
+    }
+
+    function copyWeeklyDocText() {
+      const items = getWeeklyDocItemsForWeek(state.selectedWeek);
+      if (items.length === 0) {
+        showToast('Inga uppgifter i veckodokumentet att kopiera.');
+        return;
+      }
+      const header = `VECKODOKUMENT – VECKA ${state.selectedWeek}\n==================================================\n\n`;
+      const lines = items.map(it => {
+        const place = it.customer ? it.customer.name : 'Allmänt / Övrigt';
+        const status = it.done ? '[✓]' : '[ ]';
+        return `${status} ${place} – ${it.title}`;
+      });
+      const text = header + lines.join('\n');
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`Veckodokument för v.${state.selectedWeek} kopierat! 📋`);
+      } catch (e) {
+        showToast('Kunde inte kopiera automatiskt.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function renderWeeklyDocDrawer() {
+      const sel = document.getElementById('weekdoc-selector');
+      if (sel) {
         let opts = '';
         for (let w = 1; w <= 52; w++) {
-          opts += `<option value="${w}">Vecka ${w} (${w % 2 === 0 ? 'Jämn' : 'Udda'})</option>`;
+          opts += `<option value="${w}" ${state.selectedWeek === w ? 'selected' : ''}>Vecka ${w} (${w % 2 === 0 ? 'Jämn' : 'Udda'})</option>`;
         }
         sel.innerHTML = opts;
       }
-      sel.value = String(state.selectedWeek);
+      const curLbl = document.getElementById('weekdoc-current-label');
+      if (curLbl) curLbl.textContent = CURRENT_WEEK;
+      const addWkLbl = document.getElementById('weekdoc-add-week-label');
+      if (addWkLbl) addWkLbl.textContent = state.selectedWeek;
 
-      const isEven = state.selectedWeek % 2 === 0;
-      const is3vHit = ((state.selectedWeek - 1) % 3) === 0;
-      const is4vHit = ((state.selectedWeek - 1) % 4) === 0;
-      document.getElementById('week-meta-badges').innerHTML = `
-        <span class="badge badge-1v">1/V aktiv</span>
-        <span class="badge badge-2v">${isEven ? '2/V Jämn aktiv' : '2/V Udda aktiv'}</span>
-        ${is3vHit ? '<span class="badge badge-3v">3/V aktiv</span>' : '<span class="badge badge-neutral">3/V vilande denna v.</span>'}
-        ${is4vHit ? '<span class="badge badge-4v">1/Månad aktiv</span>' : ''}
-      `;
+      const custSel = document.getElementById('weekdoc-manual-customer');
+      if (custSel) {
+        const prevVal = custSel.value;
+        const activeCustomers = state.customers.filter(c => !c.hidden);
+        custSel.innerHTML = `<option value="">-- Allmän uppgift (ingen specifik kund) --</option>` +
+          activeCustomers.map(c => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join('');
+        if (prevVal) custSel.value = prevVal;
+      }
 
-      const scheduled = state.customers.filter(c => !c.hidden && isCustomerScheduledForWeek(c, state.selectedWeek));
-      const pausedCustomers = state.customers.filter(c => !c.hidden && c.weekSchedule !== 'none' && isCustomerPausedBySeasonalClean(c));
-      const waitingSpringCustomers = state.customers.filter(c => !c.hidden && c.weekSchedule !== 'none' && getEffectiveScheduleForWeek(c, state.selectedWeek).status === 'waiting_spring');
-      const doneCount = scheduled.filter(c => Boolean(c.completedWeeks[String(state.selectedWeek)])).length;
+      const items = getWeeklyDocItemsForWeek(state.selectedWeek);
+      const doneCount = items.filter(i => i.done).length;
+      const statsEl = document.getElementById('weekdoc-stats');
+      if (statsEl) {
+        statsEl.textContent = `Vecka ${state.selectedWeek}: ${doneCount} av ${items.length} uppgifter klara.`;
+      }
 
-      document.getElementById('week-schedule-stats').textContent =
-        `Körlista för vecka ${state.selectedWeek}: ${doneCount} av ${scheduled.length} kunder avbockade` +
-        (waitingSpringCustomers.length > 0 ? ` • ${waitingSpringCustomers.length} inväntar vårstädning` : '') +
-        (pausedCustomers.length > 0 ? ` • ${pausedCustomers.length} pausade efter höststädning` : '');
+      const listEl = document.getElementById('weekdoc-list');
+      if (!listEl) return;
 
-      const listEl = document.getElementById('week-schedule-list');
-      if (scheduled.length === 0) {
+      if (items.length === 0) {
         listEl.innerHTML = `
-          <div class="empty-box" style="grid-column: 1 / -1;">
-            <p style="font-weight:700;">Inga kunder är schemalagda för vecka ${state.selectedWeek} ännu.</p>
-            <p style="font-size:0.84rem; margin-top:4px;">Klicka på <strong>⚙️ Ställ in Veckoskötsel</strong> för att ange 1/V, 2/V eller 3/V på dina kunder.</p>
+          <div class="empty-box">
+            <p style="font-weight:700;">Inga schemalagda eller manuella uppgifter för Vecka ${state.selectedWeek} ännu.</p>
+            <p style="font-size:0.84rem; margin-top:4px;">Använd formuläret ovan för att lägga in en manuell arbetsuppgift, eller ställ in veckoskötsel/återkommande arbeten.</p>
           </div>
         `;
         return;
       }
 
-      listEl.innerHTML = scheduled.map(cust => {
-        const isDone = Boolean(cust.completedWeeks[String(state.selectedWeek)]);
-        const eff = getEffectiveScheduleForWeek(cust, state.selectedWeek);
-        const ruleBadge = getRuleBadgeHtml(eff.rule, eff.period === 2 ? 'Period 2' : 'Period 1');
+      listEl.innerHTML = items.map(it => {
+        const placeName = it.customer ? it.customer.name : 'Allmän arbetsuppgift';
+        const mapHtml = it.customer ? buildNavigationLinkHtml(it.customer) : '';
+
+        let toggleOnClick = '';
+        if (it.kind === 'weekly') {
+          toggleOnClick = `toggleWeekCompleted('${it.customerId}', ${state.selectedWeek}); renderWeeklyDocDrawer();`;
+        } else if (it.kind === 'recurring') {
+          toggleOnClick = `toggleWeeklyDocRecurringDone('${it.customerId}', '${it.taskId}');`;
+        } else if (it.kind === 'manual') {
+          toggleOnClick = `toggleManualWeeklyTaskDone('${it.manualId}');`;
+        }
+
         return `
-          <div class="week-customer-card ${isDone ? 'is-done' : ''}">
-            <div>
-              <div style="font-weight:800; font-size:0.94rem;">${escapeHtml(cust.name)}${buildNavigationLinkHtml(cust)}</div>
-              <div style="margin-top:4px;">${ruleBadge}</div>
+          <div style="background:${it.done ? 'var(--primary-soft)' : '#ffffff'}; border:1px solid ${it.done ? 'var(--primary-border)' : 'var(--border)'}; border-radius:10px; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div style="min-width:0; flex:1 1 210px;">
+              <div style="font-weight:800; font-size:0.95rem; color:var(--text-main); ${it.done ? 'text-decoration:line-through; opacity:0.8;' : ''}">
+                ${escapeHtml(placeName)}${mapHtml}
+              </div>
+              <div style="font-size:0.86rem; font-weight:600; color:${it.kind === 'manual' ? 'var(--accent-amber)' : 'var(--text-muted)'}; margin-top:3px; ${it.done ? 'text-decoration:line-through; opacity:0.8;' : ''}">
+                ${escapeHtml(it.title)}
+              </div>
             </div>
-            <button type="button" class="${isDone ? 'btn-primary' : 'btn-secondary'} btn-sm" onclick="toggleWeekCompleted('${cust.id}', ${state.selectedWeek})">
-              ${isDone ? '✓ Klar v.' + state.selectedWeek : '○ Bocka av'}
-            </button>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" class="${it.done ? 'btn-primary' : 'btn-secondary'} btn-sm" style="min-height:38px; padding:6px 12px;" onclick="${toggleOnClick}">
+                ${it.done ? '✓ Klar' : '○ Bocka av'}
+              </button>
+              ${it.kind === 'manual' ? `
+                <button type="button" class="btn-danger-soft btn-sm" style="min-height:38px; padding:6px 10px;" title="Ta bort manuell uppgift" onclick="deleteManualWeeklyTask('${it.manualId}')">
+                  🗑️
+                </button>
+              ` : ''}
+            </div>
           </div>
         `;
       }).join('');
     }
 
-    function renderWeekSetupDrawer() {
-      const buildWeekNumOptions = (selectedVal, placeholder) => {
-        let html = `<option value="">${placeholder}</option>`;
-        for (let w = 1; w <= 52; w++) {
-          html += `<option value="${w}" ${selectedVal === w ? 'selected' : ''}>v.${w}</option>`;
-        }
-        return html;
-      };
-
-      const buildP1StartOptions = (c) => {
-        let html = `<option value="spring" ${c.startAfterSpringClean ? 'selected' : ''}>🌱 När Vårstädning är klar</option>`;
-        html += `<option value="" ${(!c.startAfterSpringClean && !c.weekStart) ? 'selected' : ''}>Från v.1 (direkt)</option>`;
-        for (let w = 1; w <= 52; w++) {
-          html += `<option value="${w}" ${(!c.startAfterSpringClean && c.weekStart === w) ? 'selected' : ''}>Från v.${w}</option>`;
-        }
-        return html;
-      };
-
-      const bulkP1StartEl = document.getElementById('bulk-week-p1-start');
-      if (bulkP1StartEl && bulkP1StartEl.options.length === 0) {
-        bulkP1StartEl.innerHTML = buildP1StartOptions({ startAfterSpringClean: true, weekStart: null });
+    function scrollMasterTable(deltaX) {
+      const container = document.getElementById('master-table-container');
+      if (container) {
+        container.scrollBy({ left: deltaX, behavior: 'smooth' });
       }
-      const bulkP1EndEl = document.getElementById('bulk-week-p1-end');
-      if (bulkP1EndEl && bulkP1EndEl.options.length === 0) {
-        bulkP1EndEl.innerHTML = buildWeekNumOptions(null, 'Till v.52 (hela säsongen)');
-      }
-      const bulkP2EndEl = document.getElementById('bulk-week-p2-end');
-      if (bulkP2EndEl && bulkP2EndEl.options.length === 0) {
-        bulkP2EndEl.innerHTML = buildWeekNumOptions(null, 'Till v.52 / Höststädning');
-      }
-
-      const selectedCount = Object.keys(state.selectedWeekSetupIds).filter(id => state.selectedWeekSetupIds[id]).length;
-      const countSpan = document.getElementById('bulk-week-selected-count');
-      if (countSpan) countSpan.textContent = selectedCount;
-
-      const pickerGrid = document.getElementById('bulk-week-picker-grid');
-      if (pickerGrid) {
-        const pickerInput = document.getElementById('bulk-week-picker-search');
-        const pq = (pickerInput ? pickerInput.value : '').trim().toLowerCase();
-        const pickerCustomers = state.customers.filter(c => !c.hidden && (!pq || c.name.toLowerCase().includes(pq)));
-        pickerGrid.innerHTML = pickerCustomers.map(cust => {
-          const isChecked = Boolean(state.selectedWeekSetupIds[cust.id]);
-          const currentTag = (cust.weekSchedule && cust.weekSchedule !== 'none')
-            ? ` <span style="font-size:0.7rem; color:var(--primary); font-weight:700;">(${escapeHtml(cust.weekSchedule === '1v' ? '1/V' : cust.weekSchedule.startsWith('2v') ? '2/V' : cust.weekSchedule === '3v' ? '3/V' : '1/Mån')})</span>`
-            : '';
-          return `
-            <label style="display:flex; align-items:center; gap:6px; padding:5px 8px; border-radius:6px; border:1px solid ${isChecked ? 'var(--primary)' : 'var(--border)'}; background:${isChecked ? 'var(--primary-soft)' : 'var(--bg-subtle)'}; font-size:0.8rem; font-weight:600; cursor:pointer; user-select:none;">
-              <input type="checkbox" ${isChecked ? 'checked' : ''} style="width:16px; height:16px; accent-color:var(--primary); flex-shrink:0;" onchange="toggleWeekSetupSelect('${cust.id}')">
-              <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(cust.name)}">${escapeHtml(cust.name)}${currentTag}</span>
-            </label>
-          `;
-        }).join('');
-      }
-
-      const q = (document.getElementById('week-setup-search').value || '').trim().toLowerCase();
-      const active = state.customers.filter(c => !c.hidden && (!q || c.name.toLowerCase().includes(q)));
-
-      const listEl = document.getElementById('week-setup-list');
-      if (!listEl) return;
-      listEl.innerHTML = active.map(cust => {
-        const isChecked = Boolean(state.selectedWeekSetupIds[cust.id]);
-        const opts1 = WEEK_OPTIONS.map(o =>
-          `<option value="${o.value}" ${cust.weekSchedule === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`
-        ).join('');
-        const opts2 = WEEK_OPTIONS.map(o =>
-          `<option value="${o.value}" ${cust.period2Schedule === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`
-        ).join('');
-        const hasAnyWeekly = (cust.weekSchedule && cust.weekSchedule !== 'none') || (cust.period2Schedule && cust.period2Schedule !== 'none');
-
-        return `
-          <div class="week-customer-card" style="flex-direction:column; align-items:stretch; gap:8px; ${isChecked ? 'border:2px solid var(--primary); background:var(--primary-soft);' : ''}">
-            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-              <label style="display:flex; align-items:center; gap:8px; font-weight:800; font-size:0.9rem; cursor:pointer; flex:1;">
-                <input type="checkbox" ${isChecked ? 'checked' : ''} style="width:18px; height:18px; accent-color:var(--primary);" onchange="toggleWeekSetupSelect('${cust.id}')">
-                <span>${escapeHtml(cust.name)}</span>
-              </label>
-              ${isCustomerPausedBySeasonalClean(cust) ? '<span class="badge badge-paused">⏸️ Pausad</span>' : ''}
-            </div>
-
-            <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; display:flex; flex-direction:column; gap:5px;">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-                <span style="font-size:0.78rem; font-weight:700;">Period 1:</span>
-                <select class="compact-select" style="min-height:28px; font-size:0.78rem;" onchange="setCustomerWeekSchedule('${cust.id}', this.value)">
-                  ${opts1}
-                </select>
-              </div>
-              ${cust.weekSchedule !== 'none' ? `
-                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:0.78rem;">
-                  <span style="color:var(--text-muted);">Start:</span>
-                  <select class="compact-select" style="min-height:26px; padding:2px 6px; font-size:0.76rem;" onchange="setCustomerWeekPeriod('${cust.id}', 'weekStartMode', this.value)">
-                    ${buildP1StartOptions(cust)}
-                  </select>
-                  <span>–</span>
-                  <select class="compact-select" style="min-height:26px; padding:2px 6px; font-size:0.76rem;" onchange="setCustomerWeekPeriod('${cust.id}', 'weekEnd', this.value)">
-                    ${buildWeekNumOptions(cust.weekEnd, 'Till v.52')}
-                  </select>
-                </div>
-              ` : ''}
-            </div>
-
-            <div style="background:#ffffff; border:1px solid var(--border); border-radius:6px; padding:6px 8px; display:flex; flex-direction:column; gap:5px;">
-              <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
-                <span style="font-size:0.78rem; font-weight:700;">Period 2:</span>
-                <select class="compact-select" style="min-height:28px; font-size:0.78rem;" onchange="setCustomerWeekPeriod('${cust.id}', 'period2Schedule', this.value)">
-                  ${opts2}
-                </select>
-              </div>
-              ${cust.period2Schedule !== 'none' ? `
-                <div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; font-size:0.78rem;">
-                  <span style="color:var(--text-muted);">Veckor:</span>
-                  <select class="compact-select" style="min-height:26px; padding:2px 6px; font-size:0.76rem;" onchange="setCustomerWeekPeriod('${cust.id}', 'period2Start', this.value)">
-                    ${buildWeekNumOptions(cust.period2Start, cust.weekEnd ? `Från v.${cust.weekEnd + 1}` : 'Från v.1')}
-                  </select>
-                  <span>–</span>
-                  <select class="compact-select" style="min-height:26px; padding:2px 6px; font-size:0.76rem;" onchange="setCustomerWeekPeriod('${cust.id}', 'period2End', this.value)">
-                    ${buildWeekNumOptions(cust.period2End, 'Till v.52')}
-                  </select>
-                </div>
-              ` : ''}
-            </div>
-
-            ${hasAnyWeekly ? `
-              <label style="display:flex; align-items:center; gap:6px; font-size:0.78rem; font-weight:600; cursor:pointer;">
-                <input type="checkbox" ${cust.pauseAfterAutumnClean ? 'checked' : ''} style="width:15px; height:15px; accent-color:var(--primary);" onchange="setCustomerWeekPeriod('${cust.id}', 'pauseAfterAutumnClean', this.checked)">
-                Pausa vid Höststädning → starta igen vid Vårstädning
-              </label>
-            ` : ''}
-          </div>
-        `;
-      }).join('');
-    }
-
-    function renderHedgeSetupDrawer() {
-      const q = (document.getElementById('hedge-setup-search').value || '').trim().toLowerCase();
-      const active = state.customers.filter(c => !c.hidden && (!q || c.name.toLowerCase().includes(q)));
-      const listEl = document.getElementById('hedge-setup-list');
-      if (!listEl) return;
-
-      listEl.innerHTML = active.map(cust => {
-        const h = cust.tasks.hackklippning || { assigned: false, count: 1 };
-        const isAssigned = h.assigned;
-        const count = h.count === 2 ? 2 : 1;
-
-        return `
-          <div class="week-customer-card" style="flex-direction:column; align-items:stretch; gap:8px;">
-            <div style="font-weight:800; font-size:0.9rem;">${escapeHtml(cust.name)}</div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button type="button" class="btn-sm ${!isAssigned ? 'btn-secondary' : 'btn-secondary'}" style="${!isAssigned ? 'background:var(--border); font-weight:800;' : ''}" onclick="setHedgeMode('${cust.id}', 'none')">
-                Ingen häck
-              </button>
-              <button type="button" class="btn-sm ${isAssigned && count === 1 ? 'btn-primary' : 'btn-secondary'}" onclick="setHedgeMode('${cust.id}', 1)">
-                1 klippning
-              </button>
-              <button type="button" class="btn-sm ${isAssigned && count === 2 ? 'btn-primary' : 'btn-secondary'}" onclick="setHedgeMode('${cust.id}', 2)">
-                2 klippningar (1 &amp; 2)
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('');
     }
 
     function renderMasterDrawer() {
       const container = document.getElementById('master-table-container');
-      if (!container) return;
-      const active = state.customers.filter(c => !c.hidden);
+      const visibleCustomers = state.customers.filter(c => !c.hidden);
 
       const headerCols = SEASONAL_TASKS.map(t => `<th>${escapeHtml(t.label)}</th>`).join('');
-      const bodyRows = active.map((cust, idx) => {
+      const bodyRows = visibleCustomers.map((cust, idx) => {
         const weekOpts = WEEK_OPTIONS.map(o =>
           `<option value="${o.value}" ${cust.weekSchedule === o.value ? 'selected' : ''}>${escapeHtml(o.label)}</option>`
         ).join('');
 
-        const taskCells = SEASONAL_TASKS.map(t => {
+        const cells = SEASONAL_TASKS.map(t => {
           const entry = cust.tasks[t.id];
           let cls = 'matrix-none';
-          let label = '—';
+          let txt = '—';
           if (entry && entry.assigned) {
             if (t.id === 'hackklippning' && entry.count === 2) {
               if (entry.done1 && entry.done2) {
                 cls = 'matrix-done';
-                label = '2/2 ✓';
+                txt = '2/2 ✓';
               } else if (entry.done1 || entry.done2) {
                 cls = 'matrix-todo';
-                label = '1/2 Kvar';
+                txt = '1/2';
               } else {
                 cls = 'matrix-todo';
-                label = '0/2 (2x)';
+                txt = '0/2 (2x)';
               }
             } else if (entry.done) {
               cls = 'matrix-done';
-              label = 'Klart ✓';
+              txt = 'Klart ✓';
             } else {
               cls = 'matrix-todo';
-              label = 'Kvar';
+              txt = 'Kvar';
             }
           }
           return `
             <td>
               <button type="button" class="matrix-cell-btn ${cls}" onclick="cycleMatrixCell('${cust.id}', '${t.id}')">
-                ${label}
+                ${txt}
               </button>
             </td>
           `;
@@ -5065,16 +4615,13 @@
 
         return `
           <tr>
-            <td><strong>#${idx + 1}</strong> ${escapeHtml(cust.name)}</td>
+            <td><strong>#${idx + 1}</strong> ${escapeHtml(cust.name)}${buildNavigationLinkHtml(cust)}</td>
             <td>
-              <select class="compact-select" onchange="setCustomerWeekSchedule('${cust.id}', this.value)">
+              <select aria-label="Veckoskötsel för ${escapeHtml(cust.name)}" class="compact-select" style="min-height:32px; font-size:0.8rem;" onchange="setCustomerWeekSchedule('${cust.id}', this.value)">
                 ${weekOpts}
               </select>
             </td>
-            ${taskCells}
-            <td>
-              <button type="button" class="btn-secondary btn-sm" onclick="hideCustomer('${cust.id}')">👁️‍🗨️ Dölj</button>
-            </td>
+            ${cells}
           </tr>
         `;
       }).join('');
@@ -5083,48 +4630,479 @@
         <table class="master-table">
           <thead>
             <tr>
-              <th>Kund</th>
+              <th>Kund (${visibleCustomers.length} aktiva)</th>
               <th>Veckoskötsel</th>
               ${headerCols}
-              <th>Hantera</th>
             </tr>
           </thead>
-          <tbody>
-            ${bodyRows}
-          </tbody>
+          <tbody>${bodyRows}</tbody>
         </table>
       `;
     }
 
     function renderBulkDrawer() {
       const sel = document.getElementById('bulk-task');
-      if (sel && sel.options.length === 0) {
-        sel.innerHTML = SEASONAL_TASKS.map(t =>
-          `<option value="${t.id}">${escapeHtml(t.label)}</option>`
-        ).join('');
-      }
-    }
-
-    function scrollMasterTable(offset) {
-      const wrap = document.getElementById('master-table-container');
-      if (wrap) {
-        wrap.scrollBy({ left: offset, behavior: 'smooth' });
-      }
+      const prev = sel.value;
+      sel.innerHTML = SEASONAL_TASKS.map(t => `<option value="${t.id}">${escapeHtml(t.label)}</option>`).join('');
+      if (prev) sel.value = prev;
     }
 
     function renderAll() {
-      state.customers = sortCustomersAlphabetically(state.customers);
       renderHeaderSummary();
       renderFilterTabs();
       renderCustomerCards();
-      if (state.openDrawer) {
-        renderDrawers();
+      renderDrawers();
+    }
+
+    /* ============================================================================
+       6. INTERAKTIVA ÅTGÄRDER (KNAPPAR, FILTER, SÖK, ARBETEN & MASSÄNDRINGAR)
+       ============================================================================ */
+    function toggleDrawer(drawerName) {
+      state.openDrawer = (state.openDrawer === drawerName) ? null : drawerName;
+      renderDrawers();
+    }
+
+    function setActiveFilter(filterId) {
+      state.activeFilter = filterId;
+      if (SEASONAL_TASKS.some(t => t.id === filterId)) {
+        state.taskSubFilter = 'todo';
       }
+      renderFilterTabs();
+      renderCustomerCards();
+    }
+
+    function setTaskSubFilter(sub) {
+      state.taskSubFilter = sub;
+      renderFilterTabs();
+      renderCustomerCards();
+    }
+
+    function handleSearchInput(val) {
+      state.searchQuery = String(val || '');
+      const topInp = document.getElementById('search-input');
+      const quickInp = document.getElementById('quick-search-input');
+      if (topInp && topInp.value !== state.searchQuery) topInp.value = state.searchQuery;
+      if (quickInp && quickInp.value !== state.searchQuery) quickInp.value = state.searchQuery;
+
+      const hasText = state.searchQuery.trim().length > 0;
+      const clearTopBtn = document.getElementById('clear-search-btn');
+      const clearQuickBtn = document.getElementById('clear-quick-search-btn');
+      if (clearTopBtn) clearTopBtn.classList.toggle('hidden', !hasText);
+      if (clearQuickBtn) clearQuickBtn.classList.toggle('hidden', !hasText);
+
+      renderCustomerCards();
+    }
+
+    function clearSearch() {
+      handleSearchInput('');
+    }
+
+    function toggleHideInactive(checked) {
+      state.hideInactive = Boolean(checked);
+      renderCustomerCards();
+    }
+
+    function toggleExpandAllCards() {
+      const filtered = getFilteredCustomers();
+      if (filtered.length === 0) return;
+      const allOpen = filtered.every(c => Boolean(state.expandedCustomerIds[c.id]));
+      filtered.forEach(c => {
+        state.expandedCustomerIds[c.id] = !allOpen;
+      });
+      renderCustomerCards();
+    }
+
+    function toggleTaskPicker(customerId) {
+      state.expandedTaskPickerId = (state.expandedTaskPickerId === customerId) ? null : customerId;
+      renderCustomerCards();
+    }
+
+    function toggleTaskAssigned(customerId, taskId) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust || !cust.tasks[taskId]) return;
+      cust.tasks[taskId].assigned = !cust.tasks[taskId].assigned;
+      if (!cust.tasks[taskId].assigned) {
+        cust.tasks[taskId].done = false;
+      }
+      saveState();
+      renderAll();
+    }
+
+    function toggleTaskDone(customerId, taskId) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust || !cust.tasks[taskId]) return;
+      const entry = cust.tasks[taskId];
+      if (!entry.assigned) entry.assigned = true;
+      entry.done = !entry.done;
+
+      if (taskId === 'varstadning' && entry.done) {
+        cust.seasonResumedBySpring = true;
+      }
+      saveState();
+      renderAll();
+    }
+
+    function setHedgeMode(customerId, mode) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust) return;
+      const prev = cust.tasks.hackklippning || { assigned: false, count: 1, done1: false, done2: false };
+      if (mode === 'none') {
+        cust.tasks.hackklippning = syncHedgeEntry({ assigned: false, count: 1, done1: false, done2: false });
+      } else {
+        const count = Number(mode) === 2 ? 2 : 1;
+        cust.tasks.hackklippning = syncHedgeEntry({
+          assigned: true,
+          count,
+          done1: Boolean(prev.done1),
+          done2: count === 2 ? Boolean(prev.done2) : false
+        });
+      }
+      saveState();
+      renderAll();
+    }
+
+    function toggleHedgeRound(customerId, roundNum) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust) return;
+      const prev = cust.tasks.hackklippning || { assigned: true, count: 2, done1: false, done2: false };
+      cust.tasks.hackklippning = syncHedgeEntry({
+        assigned: true,
+        count: 2,
+        done1: roundNum === 1 ? !prev.done1 : Boolean(prev.done1),
+        done2: roundNum === 2 ? !prev.done2 : Boolean(prev.done2)
+      });
+      saveState();
+      renderAll();
+    }
+
+    function setTaskInterval(customerId, taskId, intervalVal) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust || !cust.tasks[taskId]) return;
+      cust.tasks[taskId].interval = intervalVal;
+      saveState();
+      renderAll();
+    }
+
+    function setRecurringInterval(customerId, taskId, intervalVal) {
+      setTaskInterval(customerId, taskId, intervalVal);
+    }
+
+    function setTaskStartWeek(customerId, taskId, weekVal) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust || !cust.tasks[taskId]) return;
+      cust.tasks[taskId].startWeek = Number(weekVal) || 13;
+      saveState();
+      renderAll();
+    }
+
+    function setSprutningNotes(customerId, notesVal) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust || !cust.tasks.sprutning) return;
+      cust.tasks.sprutning.notes = notesVal;
+      saveState();
+    }
+
+    function changeRecurringWeek(delta) {
+      let next = state.recurringWeek + delta;
+      if (next < 1) next = 52;
+      if (next > 52) next = 1;
+      state.recurringWeek = next;
+      renderRecurringDrawer();
+    }
+
+    function goToCurrentRecurringWeek() {
+      state.recurringWeek = CURRENT_WEEK;
+      renderRecurringDrawer();
+    }
+
+    function toggleRecurringTaskDoneForWeek(customerId, taskId) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust || !cust.tasks[taskId]) return;
+      if (!cust.tasks[taskId].history) cust.tasks[taskId].history = {};
+      const wkKey = String(state.recurringWeek);
+      cust.tasks[taskId].history[wkKey] = !cust.tasks[taskId].history[wkKey];
+      saveState();
+      renderRecurringDrawer();
+    }
+
+    function setCustomerWeekSchedule(customerId, weekVal) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust) return;
+      cust.weekSchedule = weekVal;
+      saveState();
+      renderAll();
+    }
+
+    function setCustomerWeekPeriod(customerId, field, rawVal) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust) return;
+      if (field === 'weekStartMode') {
+        if (rawVal === 'spring') {
+          cust.startAfterSpringClean = true;
+          cust.weekStart = null;
+        } else if (rawVal === '') {
+          cust.startAfterSpringClean = false;
+          cust.weekStart = null;
+        } else {
+          cust.startAfterSpringClean = false;
+          cust.weekStart = Number(rawVal) || null;
+        }
+      } else if (field === 'weekEnd' || field === 'period2Start' || field === 'period2End') {
+        cust[field] = rawVal === '' ? null : (Number(rawVal) || null);
+      } else if (field === 'period2Schedule') {
+        cust.period2Schedule = rawVal;
+      } else if (field === 'pauseAfterAutumnClean') {
+        cust.pauseAfterAutumnClean = Boolean(rawVal);
+      }
+      saveState();
+      renderAll();
+    }
+
+    function toggleWeekCompleted(customerId, weekNum) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust) return;
+      if (!cust.completedWeeks) cust.completedWeeks = {};
+      const key = String(weekNum);
+      cust.completedWeeks[key] = !cust.completedWeeks[key];
+      saveState();
+      renderWeekViewDrawer();
+    }
+
+    function toggleWeekSetupSelect(customerId) {
+      state.selectedWeekSetupIds[customerId] = !state.selectedWeekSetupIds[customerId];
+      renderWeekSetupDrawer();
+    }
+
+    function selectAllWeekSetupCustomers(checked) {
+      const pickerSearchInput = document.getElementById('bulk-week-picker-search');
+      const pq = (pickerSearchInput ? pickerSearchInput.value : '').trim().toLowerCase();
+      state.customers.forEach(c => {
+        if (!c.hidden && (!pq || c.name.toLowerCase().includes(pq))) {
+          state.selectedWeekSetupIds[c.id] = Boolean(checked);
+        }
+      });
+      renderWeekSetupDrawer();
+    }
+
+    function applyBulkWeekSetup() {
+      const selectedIds = Object.keys(state.selectedWeekSetupIds).filter(id => state.selectedWeekSetupIds[id]);
+      if (selectedIds.length === 0) {
+        showToast('Kryssa i minst en kund först!');
+        return;
+      }
+      const p1 = document.getElementById('bulk-week-p1').value;
+      const p1Start = document.getElementById('bulk-week-p1-start').value;
+      const p1End = document.getElementById('bulk-week-p1-end').value;
+      const p2 = document.getElementById('bulk-week-p2').value;
+      const p2End = document.getElementById('bulk-week-p2-end').value;
+
+      selectedIds.forEach(id => {
+        const cust = state.customers.find(c => c.id === id);
+        if (!cust) return;
+        cust.weekSchedule = p1;
+        if (p1Start === 'spring') {
+          cust.startAfterSpringClean = true;
+          cust.weekStart = null;
+        } else if (p1Start === '') {
+          cust.startAfterSpringClean = false;
+          cust.weekStart = null;
+        } else {
+          cust.startAfterSpringClean = false;
+          cust.weekStart = Number(p1Start) || null;
+        }
+        cust.weekEnd = p1End === '' ? null : (Number(p1End) || null);
+        cust.period2Schedule = p2;
+        cust.period2End = p2End === '' ? null : (Number(p2End) || null);
+      });
+
+      saveState();
+      renderAll();
+      showToast(`Uppdaterade veckoschema för ${selectedIds.length} valda kunder! ✓`);
+    }
+
+    function cycleMatrixCell(customerId, taskId) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust || !cust.tasks[taskId]) return;
+      const entry = cust.tasks[taskId];
+
+      if (taskId === 'hackklippning') {
+        if (!entry.assigned) {
+          cust.tasks.hackklippning = syncHedgeEntry({ assigned: true, count: 1, done1: false, done2: false });
+        } else if (entry.count === 1 && !entry.done1) {
+          cust.tasks.hackklippning = syncHedgeEntry({ assigned: true, count: 1, done1: true, done2: false });
+        } else if (entry.count === 2 && !entry.done1 && !entry.done2) {
+          cust.tasks.hackklippning = syncHedgeEntry({ assigned: true, count: 2, done1: true, done2: false });
+        } else if (entry.count === 2 && entry.done1 && !entry.done2) {
+          cust.tasks.hackklippning = syncHedgeEntry({ assigned: true, count: 2, done1: true, done2: true });
+        } else {
+          cust.tasks.hackklippning = syncHedgeEntry({ assigned: false, count: 1, done1: false, done2: false });
+        }
+      } else {
+        if (!entry.assigned) {
+          entry.assigned = true;
+          entry.done = false;
+        } else if (!entry.done) {
+          entry.done = true;
+        } else {
+          entry.assigned = false;
+          entry.done = false;
+        }
+      }
+      saveState();
+      renderAll();
+    }
+
+    function executeBulkAction() {
+      const taskId = document.getElementById('bulk-task').value;
+      const action = document.getElementById('bulk-action').value;
+      const scope = document.getElementById('bulk-scope').value;
+
+      let targets = [];
+      if (scope === 'visible') {
+        targets = getFilteredCustomers();
+      } else if (scope === 'all') {
+        targets = [...state.customers];
+      } else {
+        targets = state.customers.filter(c => !c.hidden);
+      }
+
+      if (targets.length === 0) {
+        showToast('Inga kunder matchade urvalet.');
+        return;
+      }
+
+      targets.forEach(cust => {
+        const entry = cust.tasks[taskId];
+        if (!entry) return;
+
+        if (taskId === 'hackklippning') {
+          if (action === 'assign_todo') {
+            cust.tasks.hackklippning = syncHedgeEntry({ assigned: true, count: entry.count || 1, done1: false, done2: false });
+          } else if (action === 'mark_done' && entry.assigned) {
+            cust.tasks.hackklippning = syncHedgeEntry({ assigned: true, count: entry.count || 1, done1: true, done2: entry.count === 2 });
+          } else if (action === 'assign_done') {
+            cust.tasks.hackklippning = syncHedgeEntry({ assigned: true, count: entry.count || 1, done1: true, done2: entry.count === 2 });
+          } else if (action === 'reset_todo' && entry.assigned) {
+            cust.tasks.hackklippning = syncHedgeEntry({ assigned: true, count: entry.count || 1, done1: false, done2: false });
+          } else if (action === 'hedge_2x') {
+            cust.tasks.hackklippning = syncHedgeEntry({ assigned: true, count: 2, done1: Boolean(entry.done1), done2: Boolean(entry.done2) });
+          } else if (action === 'hedge_1x') {
+            cust.tasks.hackklippning = syncHedgeEntry({ assigned: true, count: 1, done1: Boolean(entry.done1), done2: false });
+          } else if (action === 'remove') {
+            cust.tasks.hackklippning = syncHedgeEntry({ assigned: false, count: 1, done1: false, done2: false });
+          }
+        } else {
+          if (action === 'assign_todo') {
+            entry.assigned = true;
+            entry.done = false;
+          } else if (action === 'mark_done' && entry.assigned) {
+            entry.done = true;
+          } else if (action === 'assign_done') {
+            entry.assigned = true;
+            entry.done = true;
+          } else if (action === 'reset_todo' && entry.assigned) {
+            entry.done = false;
+          } else if (action === 'remove') {
+            entry.assigned = false;
+            entry.done = false;
+          }
+        }
+      });
+
+      saveState();
+      renderAll();
+      showToast(`Massändring utförd på ${targets.length} kunder! ⚡`);
+    }
+
+    function toggleCustomerHidden(customerId) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust) return;
+      cust.hidden = !cust.hidden;
+      saveState();
+      renderAll();
+      showToast(cust.hidden ? `Dold kund: ${cust.name}` : `Visar kund igen: ${cust.name}`, () => {
+        cust.hidden = !cust.hidden;
+        saveState();
+        renderAll();
+      });
+    }
+
+    function unhideAllCustomers() {
+      state.customers.forEach(c => { c.hidden = false; });
+      if (state.activeFilter === 'hidden') state.activeFilter = 'all_active';
+      saveState();
+      renderAll();
+      showToast('Alla dolda kunder visas nu igen.');
+    }
+
+    function openDeleteCustomerModal(customerId) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust) return;
+      pendingDeleteCustomerId = customerId;
+      document.getElementById('delete-cust-desc').textContent = `Är du säker på att du vill ta bort "${cust.name || cust.contactName || 'denna kund'}"?`;
+      document.getElementById('delete-cust-pw-input').value = '';
+      document.getElementById('delete-cust-pw-confirm').value = '';
+      const storedPw = getStoredTeamSyncPassword();
+      document.getElementById('delete-cust-pw-confirm-wrap').classList.toggle('hidden', Boolean(storedPw));
+      openModal('modal-delete-customer');
+      setTimeout(() => document.getElementById('delete-cust-pw-input').focus(), 50);
+    }
+
+    function confirmDeleteCustomer() {
+      if (!pendingDeleteCustomerId) return;
+      const pw = (document.getElementById('delete-cust-pw-input').value || '').trim();
+      if (!pw) {
+        showToast('Ange ett lösenord först.');
+        return;
+      }
+      const storedPw = getStoredTeamSyncPassword();
+      if (!storedPw) {
+        const confirmPw = (document.getElementById('delete-cust-pw-confirm').value || '').trim();
+        if (pw !== confirmPw) {
+          showToast('Lösenorden matchar inte.');
+          return;
+        }
+        configStore.set(TEAMSYNC_PW_KEY, pw);
+        updateTeamSyncLockUI();
+      } else if (pw !== storedPw) {
+        showToast('Fel lösenord! Kunden togs inte bort. 🔒');
+        return;
+      }
+
+      const idx = state.customers.findIndex(c => c.id === pendingDeleteCustomerId);
+      if (idx !== -1) {
+        const removed = state.customers.splice(idx, 1)[0];
+        saveState();
+        renderAll();
+        showToast(`Kunden "${removed.name || removed.contactName || 'kund'}" har tagits bort.`);
+      }
+      pendingDeleteCustomerId = null;
+      closeModal('modal-delete-customer');
+    }
+
+    function openSeasonResetModal() {
+      const storedPw = getStoredTeamSyncPassword();
+      const pwWrap = document.getElementById('season-reset-pw-wrap');
+      if (pwWrap) pwWrap.classList.toggle('hidden', !storedPw);
+      const pwInp = document.getElementById('season-reset-pw-input');
+      if (pwInp) pwInp.value = '';
+      openModal('modal-season-reset');
     }
 
     function logMobileAction(msg) {
-      console.log(msg);
+      console.debug('[MobilAction]', msg);
     }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeModal('modal-new-customer');
+        closeModal('modal-cloud');
+        closeModal('modal-sync-guide');
+        closeModal('modal-teamsync-password');
+        closeModal('modal-delete-customer');
+        closeModal('modal-season-reset');
+      }
+    });
   </script>
 </body>
 </html>
