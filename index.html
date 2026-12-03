@@ -737,13 +737,15 @@
       border: 1px solid var(--border);
       border-radius: var(--radius-md);
       max-height: 70vh;
+      position: relative;
       padding-bottom: 6px;
     }
 
     .master-table {
       width: max-content;
       min-width: 100%;
-      border-collapse: collapse;
+      border-collapse: separate;
+      border-spacing: 0;
       font-size: 0.8rem;
       background: #ffffff;
     }
@@ -762,22 +764,25 @@
       padding-right: 18px;
     }
 
-    .master-table th {
+    .master-table thead th {
       background: var(--bg-muted);
       font-weight: 800;
       color: var(--text-main);
+      position: -webkit-sticky;
       position: sticky;
       top: 0;
-      z-index: 2;
+      z-index: 4;
+      box-shadow: 0 2px 3px rgba(16, 36, 24, 0.08);
     }
 
     .master-table th:first-child,
     .master-table td:first-child {
+      position: -webkit-sticky;
       position: sticky;
       left: 0;
       text-align: left;
       background: #ffffff;
-      z-index: 1;
+      z-index: 2;
       border-right: 2px solid var(--border);
       min-width: 112px;
       max-width: 128px;
@@ -801,9 +806,11 @@
       font-size: 0.76rem;
     }
 
-    .master-table th:first-child {
+    .master-table thead th:first-child {
       background: var(--bg-muted);
-      z-index: 3;
+      top: 0;
+      left: 0;
+      z-index: 6;
     }
 
     .matrix-cell-btn {
@@ -1350,8 +1357,36 @@
         </div>
       </div>
       <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:10px;">
-        Här samlas alla anteckningar som skrivits in på kundkorten automatiskt. Bocka av/rensa en anteckning när åtgärden är utförd eller beställd.
+        Här samlas alla anteckningar från kundkorten samt allmänna anteckningar som inte är kopplade till någon specifik kund.
       </p>
+
+      <!-- SÖK & RULLGARDIN FÖR KUND (FILTER & SNABBVAL) -->
+      <div style="background:#ffffff; border:1px solid var(--border-strong); border-radius:10px; padding:10px 12px; margin-bottom:12px; display:flex; flex-direction:column; gap:8px;">
+        <div style="font-weight:800; font-size:0.84rem; color:var(--text-main);">
+          🔍 Sök &amp; välj kund (för att bläddra eller lägga till anteckning):
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(210px, 1fr)); gap:8px; align-items:center;">
+          <div style="position:relative;">
+            <input type="search" id="notes-customer-search" class="form-input" style="min-height:38px; padding:6px 32px 6px 10px; font-size:0.86rem; background:var(--bg-subtle);" placeholder="Skriv kundnamn / adress..." oninput="handleNotesCustomerSearch(this.value)">
+            <button type="button" id="clear-notes-search-btn" class="clear-search-btn hidden" title="Rensa kundsökning" onclick="clearNotesCustomerFilter()">✕</button>
+          </div>
+          <select id="notes-customer-select" class="compact-select" style="width:100%; min-height:38px; font-size:0.85rem;" onchange="handleNotesCustomerDropdownChange(this.value)"></select>
+        </div>
+      </div>
+
+      <!-- LÄGG TILL ANTECKNING (ALLMÄN ELLER TILL VALD KUND) -->
+      <div style="background:var(--bg-subtle); border:1px solid var(--primary-border); border-radius:10px; padding:10px 12px; margin-bottom:12px;">
+        <label id="new-note-box-label" for="general-note-input" style="display:block; font-weight:800; font-size:0.84rem; color:var(--primary); margin-bottom:6px;">
+          ➕ Ny allmän anteckning (ej kundrelaterad):
+        </label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:stretch;">
+          <textarea id="general-note-input" class="form-textarea" style="flex:1 1 240px; min-height:42px; padding:8px 10px; font-size:0.86rem; background:#ffffff; resize:vertical;" placeholder="T.ex. Köpa sågkedjor, lämna in trimmer på service, beställa gödsel..." onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault(); addGeneralNote();}"></textarea>
+          <button type="button" class="btn-primary btn-sm" style="min-height:42px; padding:6px 14px;" onclick="addGeneralNote()">
+            ➕ Lägg till
+          </button>
+        </div>
+      </div>
+
       <div id="notes-summary-list" style="display:flex; flex-direction:column; gap:8px;"></div>
     </section>
 
@@ -2167,6 +2202,9 @@
             });
 
             state.customers = sortCustomersAlphabetically([...remoteNormalized, ...localOnlyCustomers]);
+            if (Array.isArray(record.generalNotes)) {
+              state.generalNotes = record.generalNotes;
+            }
             if (record.selectedWeek && Number.isFinite(Number(record.selectedWeek))) {
               state.selectedWeek = Math.min(52, Math.max(1, Number(record.selectedWeek)));
             }
@@ -2188,7 +2226,8 @@
               customers: state.customers,
               selectedWeek: state.selectedWeek,
               officePhone: state.officePhone,
-              manualWeeklyTasks: state.manualWeeklyTasks || {}
+              manualWeeklyTasks: state.manualWeeklyTasks || {},
+              generalNotes: state.generalNotes || []
             }));
             renderAll();
             isRemoteUpdate = false;
@@ -2272,7 +2311,7 @@
         if (!document.hidden) {
           fetchFromJsonBin(cfg, false);
         }
-      }, 15000);
+      }, 120000);
     };
 
     window.saveStateToCloud = async function() {
@@ -2288,6 +2327,7 @@
         selectedWeek: state.selectedWeek,
         officePhone: state.officePhone || '',
         manualWeeklyTasks: state.manualWeeklyTasks || {},
+        generalNotes: state.generalNotes || [],
         updatedAt: nowIso
       };
 
@@ -2349,7 +2389,7 @@
     document.addEventListener('input', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) {
         if (e.target.closest('#modal-new-customer')) return;
-        if (e.target.id === 'jsonbin-id-input' || e.target.id === 'jsonbin-key-input' || e.target.id === 'inline-bin-id' || e.target.id === 'inline-api-key' || e.target.id === 'office-phone-input') return;
+        if (e.target.id === 'jsonbin-id-input' || e.target.id === 'jsonbin-key-input' || e.target.id === 'inline-bin-id' || e.target.id === 'inline-api-key' || e.target.id === 'office-phone-input' || e.target.id === 'general-note-input' || e.target.id === 'notes-customer-search' || e.target.id === 'search-input' || e.target.id === 'quick-search-input' || e.target.id === 'week-setup-search' || e.target.id === 'hedge-setup-search') return;
         clearTimeout(saveTimeout);
         saveTimeout = setTimeout(() => {
           if (typeof window.saveStateToCloud === 'function') {
@@ -2362,7 +2402,7 @@
     document.addEventListener('change', (e) => {
       if (e.target && (e.target.type === 'checkbox' || e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) {
         if (e.target.closest('#modal-new-customer')) return;
-        if (e.target.id === 'jsonbin-id-input' || e.target.id === 'jsonbin-key-input' || e.target.id === 'inline-bin-id' || e.target.id === 'inline-api-key' || e.target.id === 'office-phone-input') return;
+        if (e.target.id === 'jsonbin-id-input' || e.target.id === 'jsonbin-key-input' || e.target.id === 'inline-bin-id' || e.target.id === 'inline-api-key' || e.target.id === 'office-phone-input' || e.target.id === 'general-note-input' || e.target.id === 'notes-customer-search' || e.target.id === 'notes-customer-select' || e.target.id === 'search-input' || e.target.id === 'quick-search-input' || e.target.id === 'week-setup-search' || e.target.id === 'hedge-setup-search') return;
         if (typeof window.saveStateToCloud === 'function') {
           window.saveStateToCloud();
         }
@@ -2539,6 +2579,7 @@
     let state = {
       customers: [],
       manualWeeklyTasks: {},
+      generalNotes: [],
       searchQuery: '',
       hideInactive: false,
       activeFilter: 'all_active',
@@ -2552,6 +2593,8 @@
       expandedCompletedIds: {},
       expandedQuickNoteIds: {},
       selectedWeekSetupIds: {},
+      notesFilterCustomerId: '',
+      notesCustomerSearchQuery: '',
       topSectionCollapsed: false
     };
 
@@ -2571,8 +2614,8 @@
           map[t.id] = { assigned: false, done: false };
         }
       });
-      map['grasklippning'] = { assigned: false, done: false, interval: '2v_even', startWeek: 19, history: {} };
-      map['godsling'] = { assigned: false, done: false, interval: '6v', startWeek: 13, history: {} };
+      map['grasklippning'] = { assigned: false, done: false, interval: '2v_even', startWeek: 20, history: {} };
+      map['godsling'] = { assigned: false, done: false, interval: '6v', startWeek: 14, history: {} };
       map['grasmatta_godsling'] = { assigned: false, done: false, interval: '6v', startWeek: 20, history: {} };
       map['sprutning'] = { assigned: false, done: false, startWeek: 22, notes: '', history: {} };
       return map;
@@ -2641,7 +2684,7 @@
               assigned: Boolean(v.assigned),
               done: Boolean(v.done),
               interval: v.interval || (recId === 'grasklippning' ? '2v_even' : '6v'),
-              startWeek: v.startWeek !== undefined ? Number(v.startWeek) : (recId === 'grasklippning' ? 19 : recId === 'grasmatta_godsling' ? 20 : recId === 'sprutning' ? 22 : 13),
+              startWeek: v.startWeek !== undefined ? Number(v.startWeek) : (recId === 'grasklippning' ? 20 : recId === 'grasmatta_godsling' ? 20 : recId === 'sprutning' ? 23 : 14),
               notes: v.notes || '',
               history: v.history || {}
             };
@@ -2687,11 +2730,19 @@
       const period2Start = parseWeekNum(raw && raw.period2Start);
       const period2End = parseWeekNum(raw && raw.period2End);
 
+      const resolvedContactName = [
+        raw && raw.contactName,
+        raw && raw.personName,
+        raw && raw.customerName,
+        raw && raw.kundnamn,
+        raw && raw.contact
+      ].map(v => (v !== undefined && v !== null) ? String(v).trim() : '').find(Boolean) || '';
+
       return {
         id,
         name,
         fullAddress: (raw && raw.fullAddress !== undefined && raw.fullAddress !== null) ? String(raw.fullAddress).trim() : '',
-        contactName: (raw && raw.contactName !== undefined && raw.contactName !== null) ? String(raw.contactName).trim() : '',
+        contactName: resolvedContactName,
         hidden: Boolean(raw && raw.hidden),
         weekSchedule,
         weekStart,
@@ -2708,7 +2759,23 @@
         mowerCode: raw && raw.mowerCode ? String(raw.mowerCode) : '',
         timerInfo: raw && raw.timerInfo ? String(raw.timerInfo) : '',
         extraInfo: raw && raw.extraInfo ? String(raw.extraInfo) : '',
-        fieldNote: raw && raw.fieldNote ? String(raw.fieldNote) : ''
+        fieldNote: raw && raw.fieldNote ? String(raw.fieldNote) : '',
+        activeCheckIn: (raw && raw.activeCheckIn && typeof raw.activeCheckIn === 'object' && raw.activeCheckIn.startIso)
+          ? { startIso: String(raw.activeCheckIn.startIso) }
+          : null,
+        lastVisit: (raw && raw.lastVisit && typeof raw.lastVisit === 'object')
+          ? {
+              date: String(raw.lastVisit.date || ''),
+              startTime: String(raw.lastVisit.startTime || ''),
+              endTime: String(raw.lastVisit.endTime || '')
+            }
+          : (raw && Array.isArray(raw.timeLogs) && raw.timeLogs.length > 0
+              ? {
+                  date: String(raw.timeLogs[0].date || ''),
+                  startTime: String(raw.timeLogs[0].startTime || ''),
+                  endTime: String(raw.timeLogs[0].endTime || '')
+                }
+              : null)
       };
     }
 
@@ -2726,7 +2793,8 @@
           customers: state.customers,
           selectedWeek: state.selectedWeek,
           officePhone: state.officePhone || '',
-          manualWeeklyTasks: state.manualWeeklyTasks || {}
+          manualWeeklyTasks: state.manualWeeklyTasks || {},
+          generalNotes: state.generalNotes || []
         }));
         if (typeof window.saveStateToCloud === 'function' && (isCloudSyncing || getJsonBinConfig())) {
           window.saveStateToCloud();
@@ -2772,6 +2840,9 @@
         }
         if (loaded.manualWeeklyTasks && typeof loaded.manualWeeklyTasks === 'object') {
           state.manualWeeklyTasks = loaded.manualWeeklyTasks;
+        }
+        if (Array.isArray(loaded.generalNotes)) {
+          state.generalNotes = loaded.generalNotes;
         }
       } else {
         state.customers = buildDefaultCustomers();
@@ -3286,7 +3357,8 @@
     function downloadJsonBackup() {
       const payload = JSON.stringify({
         exportedAt: new Date().toISOString(),
-        customers: state.customers
+        customers: state.customers,
+        generalNotes: state.generalNotes || []
       }, null, 2);
       const blob = new Blob([payload], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -3330,6 +3402,9 @@
           );
 
           if (parsed && !Array.isArray(parsed)) {
+            if (Array.isArray(parsed.generalNotes)) {
+              state.generalNotes = parsed.generalNotes;
+            }
             if (parsed.selectedWeek && Number.isFinite(Number(parsed.selectedWeek))) {
               state.selectedWeek = Math.min(52, Math.max(1, Number(parsed.selectedWeek)));
             }
@@ -3408,16 +3483,20 @@
       const q = state.searchQuery.trim().toLowerCase();
 
       return state.customers.filter(cust => {
-        if (state.activeFilter === 'hidden') {
-          if (!cust.hidden) return false;
-        } else {
-          if (cust.hidden) return false;
-        }
         if (q) {
           const matchAddr = (cust.name || '').toLowerCase().includes(q);
           const matchFullAddr = (cust.fullAddress || '').toLowerCase().includes(q);
           const matchPerson = (cust.contactName || '').toLowerCase().includes(q);
-          if (!matchAddr && !matchFullAddr && !matchPerson) return false;
+          const matchExtra = (cust.extraInfo || '').toLowerCase().includes(q);
+          if (!matchAddr && !matchFullAddr && !matchPerson && !matchExtra) return false;
+          // Vid aktiv sökning: visa träffar direkt oavsett flik (så dolda kunder eller andra flikar inte gömmer sökresultatet)
+          return true;
+        }
+
+        if (state.activeFilter === 'hidden') {
+          if (!cust.hidden) return false;
+        } else {
+          if (cust.hidden) return false;
         }
 
         if (state.hideInactive && state.activeFilter !== 'hidden') {
@@ -3487,8 +3566,9 @@
 
       const notesCountEl = document.getElementById('notes-summary-count');
       if (notesCountEl) {
-        const countNotes = state.customers.filter(c => c.fieldNote && c.fieldNote.trim() !== '').length;
-        notesCountEl.textContent = countNotes;
+        const countCustNotes = state.customers.filter(c => c.fieldNote && c.fieldNote.trim() !== '').length;
+        const countGenNotes = Array.isArray(state.generalNotes) ? state.generalNotes.filter(n => n && n.text && n.text.trim() !== '').length : 0;
+        notesCountEl.textContent = countCustNotes + countGenNotes;
       }
     }
 
@@ -3638,14 +3718,15 @@
             `;
           }
           if (t.id === 'grasklippning') {
-            const startW = Math.min(42, Math.max(19, Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 19));
+            if (state.selectedWeek <= 19 || state.selectedWeek >= 42) {
+              return '';
+            }
+            const startW = Math.min(41, Math.max(20, Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 20));
             let grassWeekOptionsHtml = '';
-            for (let w = 19; w <= 42; w++) {
+            for (let w = 20; w <= 41; w++) {
               grassWeekOptionsHtml += `<option value="${w}" ${startW === w ? 'selected' : ''}>v.${w}</option>`;
             }
-            const isGrassSeason = state.selectedWeek >= 19 && state.selectedWeek <= 42;
             const matchesGrass = (() => {
-              if (!isGrassSeason) return false;
               if (entry.interval === '1v') return true;
               if (state.selectedWeek < startW) return false;
               if (entry.interval === '2v_even' || entry.interval === '2v_odd') {
@@ -3669,7 +3750,7 @@
                   <select class="compact-select" style="min-height:30px; padding:3px 8px; font-size:0.78rem;" onchange="setTaskStartWeek('${cust.id}', 'grasklippning', this.value)">
                     ${grassWeekOptionsHtml}
                   </select>
-                  <span style="color:${matchesGrass ? 'var(--primary)' : 'var(--text-soft)'}; font-weight:600;">${!isGrassSeason ? 'Uppehåll (v.19–42)' : `v.${state.selectedWeek}: ${matchesGrass ? 'Klippning' : '–'}`}</span>
+                  <span style="color:${matchesGrass ? 'var(--primary)' : 'var(--text-soft)'}; font-weight:600;">v.${state.selectedWeek}: ${matchesGrass ? 'Klippning' : '–'}</span>
                   <button type="button" class="btn-sm ${entry.done ? 'btn-primary' : 'btn-secondary'}" style="min-height:36px; padding:6px 12px; font-size:0.82rem;" onclick="toggleTaskDone('${cust.id}', 'grasklippning')">
                     ${entry.done ? '✓ Klar' : '○ Bocka av'}
                   </button>
@@ -3678,18 +3759,20 @@
             `;
           }
           if (t.id === 'godsling') {
-            const startW = Math.min(42, Math.max(13, Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 13));
+            if (state.selectedWeek <= 13 || state.selectedWeek >= 42) {
+              return '';
+            }
+            const startW = Math.min(41, Math.max(14, Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 14));
             let weekOptionsHtml = '';
-            for (let w = 13; w <= 42; w++) {
+            for (let w = 14; w <= 41; w++) {
               weekOptionsHtml += `<option value="${w}" ${startW === w ? 'selected' : ''}>v.${w}</option>`;
             }
             const isGodWeek = (() => {
-              if (state.selectedWeek < 13 || state.selectedWeek > 42) return false;
               const diff = state.selectedWeek - startW;
               if (diff < 0) return false;
               return (diff / 6) % 1 === 0;
             })();
-            const fertilizerName = (state.selectedWeek >= 13 && state.selectedWeek <= 35) ? 'Trädgårdsgödning' : (state.selectedWeek > 35 && state.selectedWeek <= 42 ? 'Höstgödning' : 'Gödning (v.13–42)');
+            const fertilizerName = (state.selectedWeek >= 14 && state.selectedWeek <= 35) ? 'Trädgårdsgödning' : 'Höstgödning';
 
             return `
               <div class="hedge-dual-box ${entry.done ? 'all-done' : ''}" style="background:var(--bg-subtle);">
@@ -3702,7 +3785,7 @@
                   <select class="compact-select" style="min-height:30px; padding:3px 8px; font-size:0.78rem;" onchange="setTaskStartWeek('${cust.id}', 'godsling', this.value)">
                     ${weekOptionsHtml}
                   </select>
-                  <span style="color:${isGodWeek ? 'var(--accent-amber)' : 'var(--text-soft)'}; font-weight:600;">${isGodWeek ? '⭐ Gödselvecka' : (state.selectedWeek < 13 || state.selectedWeek > 42 ? 'Uppehåll (v.13–42)' : 'Intervall')}</span>
+                  <span style="color:${isGodWeek ? 'var(--accent-amber)' : 'var(--text-soft)'}; font-weight:600;">${isGodWeek ? '⭐ Gödselvecka' : 'Intervall'}</span>
                   <button type="button" class="btn-sm ${entry.done ? 'btn-primary' : 'btn-secondary'}" style="min-height:36px; padding:6px 12px; font-size:0.82rem;" onclick="toggleTaskDone('${cust.id}', 'godsling')">
                     ${entry.done ? '✓ Utförd' : '○ Bocka av'}
                   </button>
@@ -3711,18 +3794,20 @@
             `;
           }
           if (t.id === 'grasmatta_godsling') {
-            const startW = Math.min(42, Math.max(20, Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 20));
+            if (state.selectedWeek < 20 || state.selectedWeek >= 42) {
+              return '';
+            }
+            const startW = Math.min(41, Math.max(20, Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 20));
             let weekOptionsHtml = '';
-            for (let w = 20; w <= 42; w++) {
+            for (let w = 20; w <= 41; w++) {
               weekOptionsHtml += `<option value="${w}" ${startW === w ? 'selected' : ''}>v.${w}</option>`;
             }
             const isGodWeek = (() => {
-              if (state.selectedWeek < 20 || state.selectedWeek > 42) return false;
               const diff = state.selectedWeek - startW;
               if (diff < 0) return false;
               return (diff / 6) % 1 === 0;
             })();
-            const lawnFertilizerName = (state.selectedWeek >= 20 && state.selectedWeek <= 35) ? 'Gräsmattagödning' : (state.selectedWeek > 35 && state.selectedWeek <= 42 ? 'Höstgödning' : 'Gräsmattagödning (v.20–42)');
+            const lawnFertilizerName = (state.selectedWeek >= 20 && state.selectedWeek <= 35) ? 'Gräsmattagödning' : 'Höstgödning';
 
             return `
               <div class="hedge-dual-box ${entry.done ? 'all-done' : ''}" style="background:var(--bg-subtle);">
@@ -3735,7 +3820,7 @@
                   <select class="compact-select" style="min-height:30px; padding:3px 8px; font-size:0.78rem;" onchange="setTaskStartWeek('${cust.id}', 'grasmatta_godsling', this.value)">
                     ${weekOptionsHtml}
                   </select>
-                  <span style="color:${isGodWeek ? 'var(--primary)' : 'var(--text-soft)'}; font-weight:600;">${isGodWeek ? '⭐ Gödselvecka' : (state.selectedWeek < 20 || state.selectedWeek > 42 ? 'Uppehåll (v.20–42)' : 'Intervall')}</span>
+                  <span style="color:${isGodWeek ? 'var(--primary)' : 'var(--text-soft)'}; font-weight:600;">${isGodWeek ? '⭐ Gödselvecka' : 'Intervall'}</span>
                   <button type="button" class="btn-sm ${entry.done ? 'btn-primary' : 'btn-secondary'}" style="min-height:36px; padding:6px 12px; font-size:0.82rem;" onclick="toggleTaskDone('${cust.id}', 'grasmatta_godsling')">
                     ${entry.done ? '✓ Utförd' : '○ Bocka av'}
                   </button>
@@ -3744,12 +3829,14 @@
             `;
           }
           if (t.id === 'sprutning') {
-            const startW = Math.min(40, Math.max(22, Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 22));
+            if (state.selectedWeek <= 22 || state.selectedWeek >= 40) {
+              return '';
+            }
+            const startW = Math.min(39, Math.max(23, Number.isFinite(Number(entry.startWeek)) ? Number(entry.startWeek) : 23));
             let weekOptionsHtml = '';
-            for (let w = 22; w <= 40; w++) {
+            for (let w = 23; w <= 39; w++) {
               weekOptionsHtml += `<option value="${w}" ${startW === w ? 'selected' : ''}>v.${w}</option>`;
             }
-            const isSprutSeason = state.selectedWeek >= 22 && state.selectedWeek <= 40;
             return `
               <div class="hedge-dual-box ${entry.done ? 'all-done' : ''}" style="background:var(--bg-subtle);">
                 <div class="hedge-dual-header">
@@ -3761,7 +3848,7 @@
                   <select class="compact-select" style="min-height:30px; padding:3px 8px; font-size:0.78rem;" onchange="setTaskStartWeek('${cust.id}', 'sprutning', this.value)">
                     ${weekOptionsHtml}
                   </select>
-                  <span style="color:${isSprutSeason && state.selectedWeek === startW ? 'var(--primary)' : 'var(--text-soft)'}; font-weight:600;">${!isSprutSeason ? 'Uppehåll (v.22–40)' : `v.${state.selectedWeek}`}</span>
+                  <span style="color:${state.selectedWeek === startW ? 'var(--primary)' : 'var(--text-soft)'}; font-weight:600;">v.${state.selectedWeek}</span>
                   <button type="button" class="btn-sm ${entry.done ? 'btn-primary' : 'btn-secondary'}" style="min-height:36px; padding:6px 12px; font-size:0.82rem;" onclick="toggleTaskDone('${cust.id}', 'sprutning')">
                     ${entry.done ? '✓ Utförd' : '○ Bocka av'}
                   </button>
@@ -3779,10 +3866,10 @@
 
         const activeCustomerTasks = [
           ...assignedTasks,
-          ...(cust.tasks.grasklippning && cust.tasks.grasklippning.assigned ? [{ id: 'grasklippning' }] : []),
-          ...(cust.tasks.godsling && cust.tasks.godsling.assigned ? [{ id: 'godsling' }] : []),
-          ...(cust.tasks.grasmatta_godsling && cust.tasks.grasmatta_godsling.assigned ? [{ id: 'grasmatta_godsling' }] : []),
-          ...(cust.tasks.sprutning && cust.tasks.sprutning.assigned ? [{ id: 'sprutning' }] : [])
+          ...(cust.tasks.grasklippning && cust.tasks.grasklippning.assigned && state.selectedWeek >= 20 && state.selectedWeek <= 41 ? [{ id: 'grasklippning' }] : []),
+          ...(cust.tasks.godsling && cust.tasks.godsling.assigned && state.selectedWeek >= 14 && state.selectedWeek <= 41 ? [{ id: 'godsling' }] : []),
+          ...(cust.tasks.grasmatta_godsling && cust.tasks.grasmatta_godsling.assigned && state.selectedWeek >= 20 && state.selectedWeek <= 41 ? [{ id: 'grasmatta_godsling' }] : []),
+          ...(cust.tasks.sprutning && cust.tasks.sprutning.assigned && state.selectedWeek >= 23 && state.selectedWeek <= 39 ? [{ id: 'sprutning' }] : [])
         ];
 
         let tasksHtml = '';
@@ -4011,6 +4098,9 @@
 
         const isQuickNoteOpen = Boolean(state.expandedQuickNoteIds[cust.id]);
         const hasFieldNote = Boolean(cust.fieldNote && cust.fieldNote.trim());
+        const isCheckedIn = Boolean(cust.activeCheckIn && cust.activeCheckIn.startIso);
+        const checkInTimeText = isCheckedIn ? formatClockTime(cust.activeCheckIn.startIso) : '';
+        const latestVisit = cust.lastVisit && cust.lastVisit.startTime ? cust.lastVisit : null;
         const quickNotePanelHtml = (!isCardExpanded && isQuickNoteOpen) ? `
           <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:8px 10px; display:flex; flex-direction:column; gap:6px;" onclick="event.stopPropagation()">
             <div style="display:flex; align-items:center; justify-content:space-between; gap:6px;">
@@ -4030,6 +4120,22 @@
               <div style="min-width:0; flex:1;">
                 <div class="customer-name" id="card-title-name-${cust.id}">
                   <span class="customer-index">#${originalIndex}</span>${cust.name ? `${escapeHtml(cust.name)}${buildNavigationLinkHtml(cust)}` : '<span style="color:var(--text-soft); font-style:italic;">(Ingen adress angiven)</span>'}<button type="button" class="nav-map-link" style="cursor:pointer;" title="Skicka SMS till kontoret om denna kund" onclick="event.stopPropagation(); handleOfficeSmsClick('${cust.id}')">📲 SMS kontoret</button><button type="button" class="nav-map-link" style="cursor:pointer; ${hasFieldNote ? 'background:#fef3c7; border-color:#fcd34d; color:#92400e;' : ''}" title="Skriv eller öppna anteckning" onclick="event.stopPropagation(); toggleQuickNoteBox('${cust.id}')">📋 Anteckning${hasFieldNote ? ' •' : ''}</button>
+                </div>
+                <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; align-items:center;" onclick="event.stopPropagation()">
+                  ${isCheckedIn ? `
+                    <button type="button" class="btn-danger-soft btn-sm" style="min-height:32px; padding:4px 10px; font-size:0.78rem; font-weight:800; border-color:#f87171;" onclick="toggleCustomerCheckInOut('${cust.id}')">
+                      ⏹️ Check out (In sedan ${escapeHtml(checkInTimeText)})
+                    </button>
+                  ` : `
+                    <button type="button" class="btn-primary btn-sm" style="min-height:32px; padding:4px 10px; font-size:0.78rem; font-weight:800;" onclick="toggleCustomerCheckInOut('${cust.id}')">
+                      ▶️ Check in
+                    </button>
+                  `}
+                  ${latestVisit ? `
+                    <span class="badge badge-neutral" style="font-size:0.73rem;">
+                      🕒 Senast: ${escapeHtml(latestVisit.date)} ${escapeHtml(latestVisit.startTime)}–${escapeHtml(latestVisit.endTime)}
+                    </span>
+                  ` : ''}
                 </div>
                 <div style="display:flex; flex-wrap:wrap; gap:5px; margin-top:5px; align-items:center;">
                   ${cust.gateCode ? `<span class="badge" style="background:#e0f2fe; color:#0369a1;">🔑 ${escapeHtml(cust.gateCode)}</span>` : ''}
@@ -4145,17 +4251,181 @@
       });
     }
 
-    function buildFieldNotesPlainText() {
-      const withNotes = state.customers.filter(c => c.fieldNote && c.fieldNote.trim() !== '');
-      if (withNotes.length === 0) return '';
-      const dateStr = new Date().toISOString().slice(0, 10);
-      const header = `SAMMANSTÄLLNING AV ANTECKNINGAR (${dateStr})\n==================================================\n\n`;
-      const blocks = withNotes.map((c, idx) => {
-        const title = c.name || 'Okänd kund';
-        const sub = (c.fullAddress && c.fullAddress !== c.name) ? c.fullAddress : '';
-        return `${idx + 1}. ${title}${sub ? ' (' + sub + ')' : ''}\n   ${c.fieldNote.trim().replace(/\n/g, '\n   ')}`;
+    function addGeneralNote() {
+      const inp = document.getElementById('general-note-input');
+      if (!inp) return;
+      const text = inp.value.trim();
+      if (!text) {
+        showToast('Skriv in en anteckning först.');
+        inp.focus();
+        return;
+      }
+
+      const targetCustomerId = state.notesFilterCustomerId || '';
+      if (targetCustomerId && targetCustomerId !== '__general__') {
+        const cust = state.customers.find(c => c.id === targetCustomerId);
+        if (cust) {
+          const existing = (cust.fieldNote || '').trim();
+          cust.fieldNote = existing ? `${existing}\n${text}` : text;
+          inp.value = '';
+          saveState();
+          renderAll();
+          showToast(`Anteckning sparad på ${cust.name || 'kund'}! 📋`);
+          return;
+        }
+      }
+
+      if (!Array.isArray(state.generalNotes)) {
+        state.generalNotes = [];
+      }
+      state.generalNotes.unshift({
+        id: `gnote_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        text,
+        createdAt: new Date().toISOString().slice(0, 10)
       });
-      return header + blocks.join('\n\n--------------------------------------------------\n\n');
+      inp.value = '';
+      saveState();
+      renderHeaderSummary();
+      renderNotesSummaryDrawer();
+      showToast('Allmän anteckning tillagd! 🗒️');
+    }
+
+    function handleNotesCustomerSearch(val) {
+      state.notesCustomerSearchQuery = String(val || '');
+      const q = state.notesCustomerSearchQuery.trim().toLowerCase();
+      const clearBtn = document.getElementById('clear-notes-search-btn');
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', q.length === 0);
+      }
+
+      if (q) {
+        const matches = state.customers.filter(c => {
+          const n = (c.name || '').toLowerCase();
+          const f = (c.fullAddress || '').toLowerCase();
+          const p = (c.contactName || '').toLowerCase();
+          return n.includes(q) || f.includes(q) || p.includes(q);
+        });
+        if (matches.length > 0) {
+          state.notesFilterCustomerId = matches[0].id;
+        } else {
+          state.notesFilterCustomerId = '';
+        }
+      } else {
+        state.notesFilterCustomerId = '';
+      }
+
+      renderNotesSummaryDrawer();
+    }
+
+    function handleNotesCustomerDropdownChange(val) {
+      state.notesFilterCustomerId = String(val || '');
+      renderNotesSummaryDrawer();
+    }
+
+    function clearNotesCustomerFilter() {
+      state.notesCustomerSearchQuery = '';
+      state.notesFilterCustomerId = '';
+      const searchInp = document.getElementById('notes-customer-search');
+      if (searchInp) searchInp.value = '';
+      const clearBtn = document.getElementById('clear-notes-search-btn');
+      if (clearBtn) clearBtn.classList.add('hidden');
+      renderNotesSummaryDrawer();
+    }
+
+    function deleteGeneralNote(noteId) {
+      if (!Array.isArray(state.generalNotes)) return;
+      const idx = state.generalNotes.findIndex(n => n && n.id === noteId);
+      if (idx === -1) return;
+      const removed = state.generalNotes.splice(idx, 1)[0];
+      saveState();
+      renderHeaderSummary();
+      renderNotesSummaryDrawer();
+      showToast('Allmän anteckning borttagen.', () => {
+        state.generalNotes.splice(idx, 0, removed);
+        saveState();
+        renderHeaderSummary();
+        renderNotesSummaryDrawer();
+      });
+    }
+
+    function formatClockTime(isoStr) {
+      try {
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return '';
+        return d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function formatLocalDateStr(isoStr) {
+      try {
+        const d = new Date(isoStr);
+        if (Number.isNaN(d.getTime())) return new Date().toISOString().slice(0, 10);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      } catch (e) {
+        return new Date().toISOString().slice(0, 10);
+      }
+    }
+
+    function toggleCustomerCheckInOut(customerId) {
+      const cust = state.customers.find(c => c.id === customerId);
+      if (!cust) return;
+      const now = new Date();
+      const nowIso = now.toISOString();
+
+      if (!cust.activeCheckIn || !cust.activeCheckIn.startIso) {
+        cust.activeCheckIn = { startIso: nowIso };
+        saveState();
+        renderAll();
+        showToast(`▶️ Incheckad hos ${cust.name || 'kund'} kl. ${formatClockTime(nowIso)}`);
+      } else {
+        const startIso = cust.activeCheckIn.startIso;
+        const dateStr = formatLocalDateStr(startIso);
+        const startTime = formatClockTime(startIso);
+        const endTime = formatClockTime(nowIso);
+
+        cust.lastVisit = {
+          date: dateStr,
+          startTime,
+          endTime
+        };
+        cust.activeCheckIn = null;
+        saveState();
+        renderAll();
+        showToast(`⏹️ Utcheckad från ${cust.name || 'kund'} (${startTime}–${endTime})`);
+      }
+    }
+
+    function buildFieldNotesPlainText() {
+      const genNotes = Array.isArray(state.generalNotes)
+        ? state.generalNotes.filter(n => n && n.text && n.text.trim() !== '')
+        : [];
+      const withNotes = state.customers.filter(c => c.fieldNote && c.fieldNote.trim() !== '');
+      if (genNotes.length === 0 && withNotes.length === 0) return '';
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const sections = [];
+
+      if (genNotes.length > 0) {
+        const genLines = genNotes.map((n, idx) =>
+          `${idx + 1}. ${n.text.trim().replace(/\n/g, '\n   ')}`
+        );
+        sections.push(`ALLMÄNNA ANTECKNINGAR (EJ KUNDRELATERADE)\n--------------------------------------------------\n${genLines.join('\n')}`);
+      }
+
+      if (withNotes.length > 0) {
+        const custBlocks = withNotes.map((c, idx) => {
+          const title = c.name || 'Okänd kund';
+          const sub = (c.fullAddress && c.fullAddress !== c.name) ? c.fullAddress : '';
+          return `${idx + 1}. ${title}${sub ? ' (' + sub + ')' : ''}\n   ${c.fieldNote.trim().replace(/\n/g, '\n   ')}`;
+        });
+        sections.push(`KUNDANTECKNINGAR\n--------------------------------------------------\n${custBlocks.join('\n\n')}`);
+      }
+
+      return `SAMMANSTÄLLNING AV ANTECKNINGAR (${dateStr})\n==================================================\n\n` + sections.join('\n\n==================================================\n\n');
     }
 
     function copyFieldNotesSummary() {
@@ -4200,19 +4470,117 @@
     function renderNotesSummaryDrawer() {
       const listEl = document.getElementById('notes-summary-list');
       if (!listEl) return;
-      const withNotes = state.customers.filter(c => c.fieldNote && c.fieldNote.trim() !== '');
 
-      if (withNotes.length === 0) {
+      const searchQ = (state.notesCustomerSearchQuery || '').trim().toLowerCase();
+      const selectedCustId = state.notesFilterCustomerId || '';
+
+      // Uppdatera rullgardinsmenyn med kunder (filtrerad efter söktexten)
+      const selectEl = document.getElementById('notes-customer-select');
+      if (selectEl) {
+        const allCustomersSorted = [...state.customers];
+        const matchingCustomers = allCustomersSorted.filter(c => {
+          if (!searchQ) return true;
+          const n = (c.name || '').toLowerCase();
+          const f = (c.fullAddress || '').toLowerCase();
+          const p = (c.contactName || '').toLowerCase();
+          return n.includes(searchQ) || f.includes(searchQ) || p.includes(searchQ);
+        });
+
+        let optsHtml = '';
+        if (searchQ) {
+          if (matchingCustomers.length === 0) {
+            optsHtml = `<option value="">Ingen kund matchade "${escapeHtml(state.notesCustomerSearchQuery.trim())}"</option>`;
+          } else {
+            optsHtml += `<option value="" ${selectedCustId === '' ? 'selected' : ''}>🔍 Visa alla ${matchingCustomers.length} träffar</option>`;
+            matchingCustomers.forEach(c => {
+              const hasNoteDot = (c.fieldNote && c.fieldNote.trim()) ? ' 🗒️' : '';
+              const hiddenTag = c.hidden ? ' (Dold)' : '';
+              const labelText = [c.name, c.contactName].filter(Boolean).join(' – ') || 'Okänd kund';
+              optsHtml += `<option value="${c.id}" ${selectedCustId === c.id ? 'selected' : ''}>${escapeHtml(labelText)}${hiddenTag}${hasNoteDot}</option>`;
+            });
+          }
+        } else {
+          optsHtml += `<option value="" ${selectedCustId === '' ? 'selected' : ''}>📋 Visa alla anteckningar (${allCustomersSorted.length} kunder)</option>`;
+          optsHtml += `<option value="__general__" ${selectedCustId === '__general__' ? 'selected' : ''}>📌 Endast allmänna anteckningar (ej kund)</option>`;
+          matchingCustomers.forEach(c => {
+            const hasNoteDot = (c.fieldNote && c.fieldNote.trim()) ? ' 🗒️' : '';
+            const hiddenTag = c.hidden ? ' (Dold)' : '';
+            const labelText = [c.name, c.contactName].filter(Boolean).join(' – ') || 'Okänd kund';
+            optsHtml += `<option value="${c.id}" ${selectedCustId === c.id ? 'selected' : ''}>${escapeHtml(labelText)}${hiddenTag}${hasNoteDot}</option>`;
+          });
+        }
+        selectEl.innerHTML = optsHtml;
+      }
+
+      // Anpassa etiketten på inmatningsrutan beroende på om en specifik kund är vald
+      const noteLabelEl = document.getElementById('new-note-box-label');
+      const noteInputEl = document.getElementById('general-note-input');
+      if (noteLabelEl && noteInputEl) {
+        if (selectedCustId && selectedCustId !== '__general__') {
+          const chosenCust = state.customers.find(c => c.id === selectedCustId);
+          const custLabel = chosenCust ? ([chosenCust.name, chosenCust.contactName].filter(Boolean).join(' – ') || 'vald kund') : 'vald kund';
+          noteLabelEl.textContent = `➕ Ny anteckning för ${custLabel}:`;
+          noteInputEl.placeholder = `Skriv anteckning som sparas direkt på ${custLabel}...`;
+        } else {
+          noteLabelEl.textContent = '➕ Ny allmän anteckning (ej kundrelaterad):';
+          noteInputEl.placeholder = 'T.ex. Köpa sågkedjor, lämna in trimmer på service, beställa gödsel...';
+        }
+      }
+
+      const genNotesAll = Array.isArray(state.generalNotes)
+        ? state.generalNotes.filter(n => n && n.text && n.text.trim() !== '')
+        : [];
+      const withNotesAll = state.customers.filter(c => c.fieldNote && c.fieldNote.trim() !== '');
+
+      // Filtrera visade anteckningar utifrån vald kund i rullgardinen eller söktext
+      const genNotes = (selectedCustId && selectedCustId !== '__general__')
+        ? []
+        : (searchQ && !selectedCustId
+            ? genNotesAll.filter(n => n.text.toLowerCase().includes(searchQ))
+            : genNotesAll);
+
+      const withNotes = withNotesAll.filter(c => {
+        if (selectedCustId === '__general__') return false;
+        if (selectedCustId) return c.id === selectedCustId;
+        if (searchQ) {
+          const n = (c.name || '').toLowerCase();
+          const f = (c.fullAddress || '').toLowerCase();
+          const p = (c.contactName || '').toLowerCase();
+          const noteTxt = (c.fieldNote || '').toLowerCase();
+          return n.includes(searchQ) || f.includes(searchQ) || p.includes(searchQ) || noteTxt.includes(searchQ);
+        }
+        return true;
+      });
+
+      if (genNotes.length === 0 && withNotes.length === 0) {
+        const chosenCust = (selectedCustId && selectedCustId !== '__general__')
+          ? state.customers.find(c => c.id === selectedCustId)
+          : null;
         listEl.innerHTML = `
           <div class="empty-box">
-            <p style="font-weight:700;">Inga aktiva anteckningar just nu.</p>
-            <p style="font-size:0.84rem; margin-top:4px;">Klicka på knappen <strong>📋 Anteckning</strong> på valfri kund i listan och skriv din anteckning så dyker den upp samlat här.</p>
+            <p style="font-weight:700;">${chosenCust ? `Inga anteckningar sparade för ${escapeHtml(chosenCust.name || 'denna kund')} ännu.` : 'Inga matchande anteckningar just nu.'}</p>
+            <p style="font-size:0.84rem; margin-top:4px;">${chosenCust ? 'Skriv i rutan ovan för att lägga till en anteckning direkt på kunden, eller rensa filtret för att visa alla.' : 'Skriv en ny anteckning i rutan ovan eller rensa sökfiltret.'}</p>
           </div>
         `;
         return;
       }
 
-      listEl.innerHTML = withNotes.map(cust => {
+      const genHtml = genNotes.map(note => `
+        <div style="background:var(--accent-blue-soft); border:1px solid #b6d4f7; border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px;">
+          <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="badge badge-1v">📌 Allmän anteckning</span>
+              ${note.createdAt ? `<span style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(note.createdAt)}</span>` : ''}
+            </div>
+            <button type="button" class="btn-primary btn-sm" onclick="deleteGeneralNote('${note.id}')">
+              ✓ Åtgärdad / Ta bort
+            </button>
+          </div>
+          <div style="background:#ffffff; border:1px solid #b6d4f7; border-radius:8px; padding:8px 10px; font-size:0.88rem; white-space:pre-wrap; color:var(--text-main);">${escapeHtml(note.text.trim())}</div>
+        </div>
+      `).join('');
+
+      const custHtml = withNotes.map(cust => {
         const title = cust.name || 'Okänd kund';
         const subParts = [];
         if (cust.fullAddress && cust.fullAddress !== cust.name) subParts.push(cust.fullAddress);
@@ -4240,6 +4608,8 @@
           </div>
         `;
       }).join('');
+
+      listEl.innerHTML = genHtml + custHtml;
     }
 
     function renderDrawers() {
@@ -4351,8 +4721,8 @@
 
       activeCustomers.forEach(cust => {
         const grass = cust.tasks.grasklippning;
-        if (grass && grass.assigned && wk >= 19 && wk <= 42) {
-          const startW = Math.min(42, Math.max(19, Number.isFinite(Number(grass.startWeek)) ? Number(grass.startWeek) : 19));
+        if (grass && grass.assigned && wk >= 20 && wk <= 41) {
+          const startW = Math.min(41, Math.max(20, Number.isFinite(Number(grass.startWeek)) ? Number(grass.startWeek) : 20));
           const matchesGrass = grass.interval === '1v'
             ? (wk >= startW)
             : (wk >= startW && ((wk - startW) % 2) === 0);
@@ -4367,11 +4737,11 @@
         }
 
         const god = cust.tasks.godsling;
-        if (god && god.assigned && wk >= 13 && wk <= 42) {
-          const startW = Math.min(42, Math.max(13, Number.isFinite(Number(god.startWeek)) ? Number(god.startWeek) : 13));
+        if (god && god.assigned && wk >= 14 && wk <= 41) {
+          const startW = Math.min(41, Math.max(14, Number.isFinite(Number(god.startWeek)) ? Number(god.startWeek) : 14));
           const diff = wk - startW;
           if (diff >= 0 && (diff % 6) === 0) {
-            const fertName = (wk >= 13 && wk <= 35) ? 'Trädgårdsgödning' : 'Höstgödning';
+            const fertName = (wk >= 14 && wk <= 35) ? 'Trädgårdsgödning' : 'Höstgödning';
             items.push({
               cust,
               taskId: 'godsling',
@@ -4382,8 +4752,8 @@
         }
 
         const grasGod = cust.tasks.grasmatta_godsling;
-        if (grasGod && grasGod.assigned && wk >= 20 && wk <= 42) {
-          const startW = Math.min(42, Math.max(20, Number.isFinite(Number(grasGod.startWeek)) ? Number(grasGod.startWeek) : 20));
+        if (grasGod && grasGod.assigned && wk >= 20 && wk <= 41) {
+          const startW = Math.min(41, Math.max(20, Number.isFinite(Number(grasGod.startWeek)) ? Number(grasGod.startWeek) : 20));
           const diff = wk - startW;
           if (diff >= 0 && (diff % 6) === 0) {
             const lawnName = (wk >= 20 && wk <= 35) ? 'Gräsmattagödning' : 'Höstgödning';
@@ -4397,8 +4767,8 @@
         }
 
         const spr = cust.tasks.sprutning;
-        if (spr && spr.assigned && wk >= 22 && wk <= 40) {
-          const startW = Math.min(40, Math.max(22, Number.isFinite(Number(spr.startWeek)) ? Number(spr.startWeek) : 22));
+        if (spr && spr.assigned && wk >= 23 && wk <= 39) {
+          const startW = Math.min(39, Math.max(23, Number.isFinite(Number(spr.startWeek)) ? Number(spr.startWeek) : 23));
           if (wk === startW) {
             items.push({
               cust,
@@ -4414,7 +4784,7 @@
         listEl.innerHTML = `
           <div class="empty-box" style="grid-column: 1 / -1;">
             <p style="font-weight:700;">Inga återkommande uppgifter inplanerade i Vecka ${wk}.</p>
-            <p style="font-size:0.84rem; margin-top:4px;">Gräsklippning körs v.19–42, Trädgårdsgödning v.13–42, Gräsmattagödning v.20–42 och Sprutning v.22–40.</p>
+            <p style="font-size:0.84rem; margin-top:4px;">Gräsklippning körs v.20–41 (pausad v.42–19), Trädgårdsgödning v.14–41 (pausad v.42–13), Gräsmattagödning v.20–41 och Sprutning v.23–39 (pausad v.40–22).</p>
           </div>
         `;
         return;
@@ -4620,8 +4990,8 @@
         }
 
         const grass = cust.tasks.grasklippning;
-        if (grass && grass.assigned && weekNum >= 19 && weekNum <= 42) {
-          const startW = Math.min(42, Math.max(19, Number.isFinite(Number(grass.startWeek)) ? Number(grass.startWeek) : 19));
+        if (grass && grass.assigned && weekNum >= 20 && weekNum <= 41) {
+          const startW = Math.min(41, Math.max(20, Number.isFinite(Number(grass.startWeek)) ? Number(grass.startWeek) : 20));
           let matchesGrass = false;
           if (grass.interval === '1v') {
             matchesGrass = weekNum >= startW;
@@ -4641,11 +5011,11 @@
         }
 
         const god = cust.tasks.godsling;
-        if (god && god.assigned && weekNum >= 13 && weekNum <= 42) {
-          const startW = Math.min(42, Math.max(13, Number.isFinite(Number(god.startWeek)) ? Number(god.startWeek) : 13));
+        if (god && god.assigned && weekNum >= 14 && weekNum <= 41) {
+          const startW = Math.min(41, Math.max(14, Number.isFinite(Number(god.startWeek)) ? Number(god.startWeek) : 14));
           const diff = weekNum - startW;
           if (diff >= 0 && (diff % 6) === 0) {
-            const fertName = (weekNum >= 13 && weekNum <= 35) ? 'Trädgårdsgödning' : 'Höstgödning';
+            const fertName = (weekNum >= 14 && weekNum <= 35) ? 'Trädgårdsgödning' : 'Höstgödning';
             items.push({
               kind: 'recurring',
               taskId: 'godsling',
@@ -4658,8 +5028,8 @@
         }
 
         const grasGod = cust.tasks.grasmatta_godsling;
-        if (grasGod && grasGod.assigned && weekNum >= 20 && weekNum <= 42) {
-          const startW = Math.min(42, Math.max(20, Number.isFinite(Number(grasGod.startWeek)) ? Number(grasGod.startWeek) : 20));
+        if (grasGod && grasGod.assigned && weekNum >= 20 && weekNum <= 41) {
+          const startW = Math.min(41, Math.max(20, Number.isFinite(Number(grasGod.startWeek)) ? Number(grasGod.startWeek) : 20));
           const diff = weekNum - startW;
           if (diff >= 0 && (diff % 6) === 0) {
             const lawnName = (weekNum >= 20 && weekNum <= 35) ? 'Gräsmattagödning' : 'Höstgödning';
@@ -4675,8 +5045,8 @@
         }
 
         const spr = cust.tasks.sprutning;
-        if (spr && spr.assigned && weekNum >= 22 && weekNum <= 40) {
-          const startW = Math.min(40, Math.max(22, Number.isFinite(Number(spr.startWeek)) ? Number(spr.startWeek) : 22));
+        if (spr && spr.assigned && weekNum >= 23 && weekNum <= 39) {
+          const startW = Math.min(39, Math.max(23, Number.isFinite(Number(spr.startWeek)) ? Number(spr.startWeek) : 23));
           if (weekNum === startW) {
             items.push({
               kind: 'recurring',
@@ -4998,6 +5368,11 @@
               </select>
             </td>
             ${cells}
+            <td>
+              <button type="button" class="btn-danger-soft btn-sm" style="min-height:30px; padding:3px 8px; font-size:0.75rem;" title="Dölj kund" onclick="toggleCustomerHidden('${cust.id}')">
+                🙈 Dölj
+              </button>
+            </td>
           </tr>
         `;
       }).join('');
@@ -5009,6 +5384,7 @@
               <th>Kund (${visibleCustomers.length} aktiva)</th>
               <th>Veckoskötsel</th>
               ${headerCols}
+              <th>Åtgärd</th>
             </tr>
           </thead>
           <tbody>${bodyRows}</tbody>
@@ -5166,15 +5542,15 @@
     function setTaskStartWeek(customerId, taskId, weekVal) {
       const cust = state.customers.find(c => c.id === customerId);
       if (!cust || !cust.tasks[taskId]) return;
-      let wk = Number(weekVal) || 13;
+      let wk = Number(weekVal) || 14;
       if (taskId === 'grasklippning') {
-        wk = Math.min(42, Math.max(19, Number(weekVal) || 19));
+        wk = Math.min(41, Math.max(20, Number(weekVal) || 20));
       } else if (taskId === 'grasmatta_godsling') {
-        wk = Math.min(42, Math.max(20, Number(weekVal) || 20));
+        wk = Math.min(41, Math.max(20, Number(weekVal) || 20));
       } else if (taskId === 'godsling') {
-        wk = Math.min(42, Math.max(13, wk));
+        wk = Math.min(41, Math.max(14, wk));
       } else if (taskId === 'sprutning') {
-        wk = Math.min(40, Math.max(22, Number(weekVal) || 22));
+        wk = Math.min(39, Math.max(23, Number(weekVal) || 23));
       }
       cust.tasks[taskId].startWeek = wk;
       saveState();
